@@ -40,11 +40,26 @@ function Candidate({ candidate, running }) {
     </div>
   </details>;
 }
+function StopRun() {
+  const [stopping, setStopping] = useState(false);
+  const [error, setError] = useState("");
+  const stop = async () => {
+    setStopping(true); setError("");
+    try { await postJson("/api/run/stop", {}); } catch (failure) { setError(`Could not stop: ${failure.message}`); setStopping(false); }
+  };
+  return <div className="mt-3 flex flex-wrap items-center gap-3">
+    <button type="button" onClick={stop} disabled={stopping} className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">{stopping ? "Stopping…" : "Stop run"}</button>
+    <span className="text-[11px] text-slate-400">Links already saved are kept.</span>
+    {error && <span role="alert" className="text-[11px] text-red-600">{error}</span>}
+  </div>;
+}
+
 export function RunResult({ run, texts }) {
   const running = run.state === "running";
   return <Card title="Run results" subtitle={clock(run.started)}>
     <p className="text-sm font-medium text-slate-700">{run.linked} approved · {run.pending || 0} need review · {run.done} {run.done === 1 ? "file" : "files"} checked · {run.state === "stopped" && !run.finished ? "Stopped" : duration(run.started, run.finished)}</p>
     {running && <p role="status" className="mt-2 text-xs text-indigo-600">{run.total ? `Checking ${run.done} of ${run.total} candidates…` : "Preparing candidates…"}</p>}
+    {running && <StopRun />}
     {run.state === "stopped" && <p className="mt-2 text-xs text-amber-700">Stopped early. {Math.max(0, run.total - run.done)} candidates were not checked.</p>}
     <p className="mt-2 text-[11px] text-slate-400">Results at run time. Later code changes may affect saved links.</p>
     <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer">Pipeline details</summary><ol className="mt-2 space-y-1 pl-4"><li>1. Shortlist code: {run.candidates.length} candidates</li><li>2. AI verification: {run.done} of {run.total} checked</li><li>3. Save connections: {run.linked} links</li></ol></details>

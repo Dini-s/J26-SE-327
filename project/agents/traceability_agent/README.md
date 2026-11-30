@@ -226,3 +226,18 @@ The API must remain running with network access. This is polling, so detection t
 to one polling interval when idle, followed by the AI's processing time. While another
 analysis is active, repository updates wait. A commit is checkpointed only after its C4
 process exits successfully; failed work is retried, including after an API restart.
+
+## Roles (how the agent is organised)
+
+The pipeline is split into three roles, each with one input and one output. The coordinator runs them in order.
+
+| Role | File | Stage | Input | Output |
+|---|---|---|---|---|
+| **Retriever** (Find) | `roles/retriever.py` | 1: recall | requirements, code, `top_k` | candidate pairs per requirement |
+| **Verifier** (Verify) | `roles/verifier.py` | 2: precision | candidate pairs | confirmed links with confidence and reason |
+| **Watcher** (Watch) | `roles/watcher.py` | 3: lifecycle | a change event | re-checked links, decay flags, new links |
+| **Coordinator** | `agent.py` (`TraceabilityAgent`) | all | a run request | the links written, plus the run log |
+
+`TraceabilityAgent` keeps the public methods the rest of the project uses (`find_candidates`, `verify_candidates`,
+`llm_inputs`, `run`, `watch_change`). The split changes the code's organisation, not its behaviour; `tests/test_roles.py`
+checks each role on its own.

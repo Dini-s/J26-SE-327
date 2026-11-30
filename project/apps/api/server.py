@@ -570,6 +570,14 @@ def post_undo(body: dict) -> dict:
     return result
 
 
+def post_stop_run(body: dict) -> dict:
+    """Stop the trace-link run the dashboard started (it keeps the links already written)."""
+    try:
+        return runner.stop()
+    except runner.RunnerError as exc:
+        raise ApiError(400, str(exc)) from exc
+
+
 def post_reset(body: dict) -> dict:
     project = _project(body.get("project"))
     if not project:
@@ -620,7 +628,7 @@ GET_ROUTES: dict[str, Callable[[dict], Any]] = {
     "/api/links": get_links, "/api/candidates": get_candidates, "/api/review-queue": get_review_queue, "/api/completeness": get_completeness, "/api/analysis": get_analysis, "/api/export": get_export, "/api/analytics": get_analytics, "/api/c3": get_c3, "/api/selfcheck": get_selfcheck, "/api/pr-curve": get_pr_curve, "/api/labeling": get_labeling, "/api/code-text": get_code_text,
 }
 POST_ROUTES: dict[str, Callable[[dict], Any]] = {
-    "/api/projects/delete": post_delete_project, "/api/github": post_github, "/api/folders": post_browse_folders, "/api/import": post_import, "/api/link": post_link, "/api/link-existing": post_link_existing, "/api/scan": post_scan, "/api/commit": post_commit, "/api/undo": post_undo, "/api/reset": post_reset, "/api/label": post_label,
+    "/api/projects/delete": post_delete_project, "/api/github": post_github, "/api/folders": post_browse_folders, "/api/import": post_import, "/api/link": post_link, "/api/link-existing": post_link_existing, "/api/scan": post_scan, "/api/commit": post_commit, "/api/undo": post_undo, "/api/reset": post_reset, "/api/run/stop": post_stop_run, "/api/label": post_label,
 }
 
 

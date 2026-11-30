@@ -28,6 +28,7 @@ PROJECT_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0
 RETRIEVALS = ("hybrid", "embeddings", "tfidf")
 KINDS = ("evaluate", "link", "monitor", "changed")
 LOGS_DIR = RUNS_DIR / "_logs"
+_PID_FILE = RUNS_DIR / "_logs" / "current.pid"
 _state: dict[str, Any] = {"proc": None, "params": None, "started": None, "log": None}
 
 
@@ -187,6 +188,8 @@ def _start(params: dict[str, Any], command: Optional[list[str]] = None) -> dict[
             start_new_session=True,  # own process group so Stop can kill python and any children
         )
     _state.update(proc=proc, params=cleaned, started=datetime.now().isoformat(timespec="seconds"), log=log_path)
+    _PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _PID_FILE.write_text(str(proc.pid), encoding="utf-8")  # so a restarted API can still stop this run
     return {"pid": proc.pid, "params": cleaned, **estimate(cleaned)}
 
 
@@ -196,14 +199,33 @@ def start(params: dict[str, Any], command: Optional[list[str]] = None) -> dict[s
 
 
 def stop() -> dict[str, Any]:
-    """Terminate the run started by the dashboard.
+    """Terminate the run started by the dashboard (also one started before this API process restarted).
 
     Raises:
         RunnerError: If no dashboard-started run is active.
     """
     proc = _state["proc"]
-    if proc is None or proc.poll() is not None:
+    if proc is not None and proc.poll() is None:
+        pid = proc.pid
+    else:
+        pid = _recorded_pid()
+    if pid is None:
         raise RunnerError("No dashboard-started run is active (runs started elsewhere cannot be stopped here)")
-    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-    return {"stopped": proc.pid}
+    try:
+        os.killpg(os.getpgid(pid), signal.SIGTERM)
+    except ProcessLookupError as exc:
+        _PID_FILE.unlink(missing_ok=True)
+        raise RunnerError("No dashboard-started run is active (it has already finished)") from exc
+    _PID_FILE.unlink(missing_ok=True)
+    return {"stopped": pid}
+
+
+def _recorded_pid() -> Optional[int]:
+    """The pid of the last dashboard-started run, if that process is still alive."""
+    try:
+        pid = int(_PID_FILE.read_text(encoding="utf-8").strip())
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError):
+        return None
 

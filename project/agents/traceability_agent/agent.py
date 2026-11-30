@@ -16,7 +16,7 @@ Why two stages (retrieval-then-verify)?
 """
 
 import logging
-import time
+from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
 from openai import APIError
@@ -29,7 +29,9 @@ from agents.traceability_agent.config import (
     SIMILARITY_THRESHOLD,
     TOP_K,
 )
-from agents.traceability_agent.focus import focus_code
+from agents.traceability_agent.roles.retriever import Retriever
+from agents.traceability_agent.roles.verifier import MAX_CONSECUTIVE_LLM_FAILURES, MAX_VERIFY_SECONDS, Verifier  # noqa: F401 (re-exported)
+from agents.traceability_agent.roles.watcher import Watcher
 from agents.traceability_agent.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
 from agents.traceability_agent.preprocess import llm_text, retrieval_text
 from agents.traceability_agent.run_log import RunLogger
@@ -49,8 +51,8 @@ from shared.schemas.traceability import Artifact, TraceabilityLink, Traceability
 from shared.uskg.client import USKGClient
 
 logger = logging.getLogger(__name__)
+RUNS_DIR = Path(__file__).resolve().parents[2] / "data" / "runs"
 
-MAX_CONSECUTIVE_LLM_FAILURES = 3  # abort instead of grinding through candidates while the LLM server is down
 
 __all__ = ["Candidate", "TraceabilityAgent"]
 
@@ -135,164 +137,46 @@ class TraceabilityAgent:
         top_k: Optional[int] = None,
         threshold: Optional[float] = None,
     ) -> list[Candidate]:
-        """Stage 1 (recall): shortlist likely targets per source by cosine similarity.
-
-        The threshold is deliberately permissive; precision is the verifier's job.
+        """Stage 1 (Find, see roles/retriever.py): shortlist likely targets per source by similarity.
 
         Args:
             source_artifacts: Artifacts to find links from.
             target_artifacts: Artifacts to find links to.
             top_k: Maximum candidates per source (default: the agent's ``top_k``).
-            threshold: Minimum score to shortlist (default: the agent's setting; ``None``
-                there means no cutoff).
-
-        Returns:
-            Candidates ordered by source, then by descending similarity.
+            threshold: Minimum score to shortlist (default: the agent's setting; ``None`` there means no cutoff).
         """
         top_k = self.top_k if top_k is None else top_k
         if threshold is None:
             threshold = self.similarity_threshold if self.similarity_threshold is not None else float("-inf")
-        if not source_artifacts or not target_artifacts or top_k <= 0:
-            return []
-        if self.retrieval == "tfidf":
-            similarities = tfidf_matrix(source_artifacts, target_artifacts, retrieval_text, self.chunk_size)
-        elif self.retrieval == "hybrid":
-            similarities = hybrid_matrix(source_artifacts, target_artifacts, self.embedder, retrieval_text, self.chunk_size,
-                                       self.extra_embedders)
-        else:
-            similarities = embedding_matrix(source_artifacts, target_artifacts, self.embedder, retrieval_text, self.chunk_size)
-        candidates = select_candidates(source_artifacts, target_artifacts, similarities, top_k, threshold)
-        if self.run_logger:
-            for source in source_artifacts:
-                self.run_logger.emit(
-                    "shortlist",
-                    source_id=source.id,
-                    targets=[
-                        {"id": c.target.id, "score": round(c.similarity, 4)}
-                        for c in candidates
-                        if c.source.id == source.id
-                    ],
-                )
-        return candidates
+        retriever = Retriever(self.embedder, self.retrieval, self.chunk_size, self.extra_embedders)
+        return retriever.find(source_artifacts, target_artifacts, top_k, threshold, run_logger=self.run_logger)
 
     def llm_inputs(self, source: Artifact, target: Artifact) -> tuple[Artifact, Artifact]:
-        """The two artifacts as the LLM sees them: boilerplate removed, and (if ``focus_chars``) the code cut to the matching parts."""
-        source_text, target_text = llm_text(source), llm_text(target)
-        if self.focus_chars:
-            target_text = focus_code(target_text, source_text, self.focus_chars)
-        return source.model_copy(update={"text": source_text}), target.model_copy(update={"text": target_text})
+        """The two artifacts as the LLM sees them (see roles/verifier.py)."""
+        return Verifier(self.llm, self.pass_threshold, self.focus_chars).inputs(source, target)
 
     def verify_candidates(
         self,
         candidates: list[Candidate],
         on_link: Optional[Callable[[TraceabilityLink], None]] = None,
     ) -> list[TraceabilityLink]:
-        """Stage 2 (precision): have the LLM confirm each shortlisted pair.
+        """Stage 2 (Verify, see roles/verifier.py): have the LLM confirm each shortlisted pair."""
+        verifier = Verifier(self.llm, self.pass_threshold, self.focus_chars)
+        return verifier.verify(candidates, on_link=on_link, run_logger=self.run_logger, latencies=self.verification_latencies)
 
-        A pair is kept only if the LLM says ``is_linked`` with confidence at or
-        above ``pass_threshold``. Candidates whose LLM reply is malformed are
-        logged and skipped so one bad reply cannot abort the whole run. Transport errors
-        (server down, 5xx, timeouts after the SDK's own retries) skip that candidate too,
-        but ``MAX_CONSECUTIVE_LLM_FAILURES`` in a row means the server is down and the run
-        stops with the error rather than silently verifying nothing.
-
-        Args:
-            candidates: Pairs produced by :meth:`find_candidates`.
-            on_link: Called with each confirmed link immediately (e.g. to write it to the
-                graph), so a crash later in the run does not lose links already confirmed.
-
-        Returns:
-            Links for the pairs the LLM confirmed.
-        """
-        links: list[TraceabilityLink] = []
-        consecutive_failures = 0
-        if self.run_logger:
-            self.run_logger.emit("verify_start", total=len(candidates))
-        for index, candidate in enumerate(candidates, start=1):
-            try:
-                started = time.perf_counter()
-                source_art, target_art = self.llm_inputs(candidate.source, candidate.target)
-                target_text = target_art.text
-                result = (self.llm.verify_link(source_art, target_art)
-                          if target_text.strip() else {"is_linked": False, "confidence": 0.0,
-                                              "reasoning": "No implementation to verify."})
-                elapsed = time.perf_counter() - started
-                self.verification_latencies.append(elapsed)
-                if elapsed > MAX_VERIFY_SECONDS:
-                    logger.warning("Slow verification (%.1fs > %.1fs)", elapsed, MAX_VERIFY_SECONDS)
-
-                consecutive_failures = 0
-                is_linked = result["is_linked"]
-                if not isinstance(is_linked, bool):
-                    raise ValueError(f"is_linked must be a bool, got {is_linked!r}")
-                confidence = float(result["confidence"])
-                kept = is_linked and confidence >= self.pass_threshold
-                if self.run_logger:
-                    self.run_logger.emit(
-                        "verdict",
-                        index=index,
-                        source_id=candidate.source.id,
-                        target_id=candidate.target.id,
-                        similarity=round(candidate.similarity, 4),
-                        is_linked=is_linked,
-                        confidence=confidence,
-                        reasoning=str(result.get("reasoning", "")),
-                        latency=round(elapsed, 2),
-                        kept=kept,
-                        approval_status=approval_status(confidence, kept),
-                    )
-                if not kept:
-                    continue
-                link = TraceabilityLink(
-                    source_id=candidate.source.id,
-                    target_id=candidate.target.id,
-                    link_type=f"{candidate.source.type}_to_{candidate.target.type}",
-                    confidence=confidence,
-                    justification=str(result["reasoning"]),
-                    text_hash=content_hash(candidate.source, candidate.target),
-                    sem_fingerprint=fingerprint_pair(candidate.source, candidate.target, llm_text(candidate.target)),
-                )
-                link = link.model_copy(update={"status": approval_status(confidence)})
-                links.append(link)
-                if on_link is not None:
-                    on_link(link)
-            except APIError as exc:
-                consecutive_failures += 1
-                if self.run_logger:
-                    self.run_logger.emit(
-                        "llm_error",
-                        index=index,
-                        source_id=candidate.source.id,
-                        target_id=candidate.target.id,
-                        error=f"{type(exc).__name__}: {str(exc)[:150]}",
-                    )
-                logger.warning("LLM call failed for %s -> %s: %s", candidate.source.id, candidate.target.id, type(exc).__name__)
-                if consecutive_failures >= MAX_CONSECUTIVE_LLM_FAILURES:
-                    raise
-            except (KeyError, TypeError, ValueError) as exc:
-                if self.run_logger:
-                    self.run_logger.emit(
-                        "malformed",
-                        index=index,
-                        source_id=candidate.source.id,
-                        target_id=candidate.target.id,
-                        error=str(exc),
-                    )
-                logger.warning(
-                    "Skipping %s -> %s: malformed LLM response (%s)",
-                    candidate.source.id,
-                    candidate.target.id,
-                    exc,
-                )
-        return links
+    def watch_change(self, change: Any, publisher: Optional[Any] = None) -> dict[str, Any]:
+        """Stage 3 (Watch, see roles/watcher.py): handle one change event for this project."""
+        watcher = Watcher(self.uskg, self.llm, self.embedder, RUNS_DIR, top_k=self.top_k, retrieval=self.retrieval,
+                          extra_embedders=self.extra_embedders)
+        return watcher.on_change(change, publisher=publisher)
 
     def run(self, write: bool = True, skip_existing: bool = True) -> TraceabilityResponse:
-        """Run the full pipeline: load -> find_candidates -> verify -> write.
+        """Run the pipeline in order: load -> Find -> Verify -> write (the coordinator's job).
 
         Args:
             write: If False, skip persisting to the USKG (used by evaluation).
-            skip_existing: Don't re-verify pairs that already have a ``VERIFIED_TRACE``
-                edge; the decay monitor owns re-checking those.
+            skip_existing: Don't re-verify pairs that already have a ``VERIFIED_TRACE`` edge; the decay monitor
+                (Watch) owns re-checking those.
 
         Returns:
             The newly confirmed links.
