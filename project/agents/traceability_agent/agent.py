@@ -77,6 +77,7 @@ class TraceabilityAgent:
         project: Optional[str] = None,
         extra_embedders: Optional[Sequence[Any]] = None,
         focus_chars: int = FOCUS_CHARS,
+        reranker: Any = None,
     ) -> None:
         """Wire up dependencies (injectable so tests can pass mocks).
 
@@ -99,7 +100,7 @@ class TraceabilityAgent:
             extra_embedders: Further embedding models fused into ``hybrid`` retrieval (none by default, so tests and
                 evaluations stay as measured; the CLI passes the configured ones, see ``configured_extra_embedders``).
         """
-        if retrieval not in ("embeddings", "tfidf", "hybrid"):
+        if retrieval not in ("embeddings", "tfidf", "hybrid", "structured", "dependency"):
             raise ValueError(f"Unknown retrieval method: {retrieval!r}")
         self.retrieval = retrieval
         self.top_k = top_k
@@ -109,6 +110,7 @@ class TraceabilityAgent:
         self.project = project
         self.extra_embedders = list(extra_embedders or [])
         self.focus_chars = focus_chars
+        self.reranker = reranker
         self.uskg = uskg if uskg is not None else USKGClient()
         self.embedder = embedder if embedder is not None else Embedder()
         self.llm = (
@@ -148,7 +150,7 @@ class TraceabilityAgent:
         top_k = self.top_k if top_k is None else top_k
         if threshold is None:
             threshold = self.similarity_threshold if self.similarity_threshold is not None else float("-inf")
-        retriever = Retriever(self.embedder, self.retrieval, self.chunk_size, self.extra_embedders)
+        retriever = Retriever(self.embedder, self.retrieval, self.chunk_size, self.extra_embedders, self.reranker)
         return retriever.find(source_artifacts, target_artifacts, top_k, threshold, run_logger=self.run_logger)
 
     def llm_inputs(self, source: Artifact, target: Artifact) -> tuple[Artifact, Artifact]:

@@ -180,6 +180,10 @@ Writes `trace_matrix.csv` (requirement x code; `x0.30` = decayed link), `trace_l
 
 ## Which prompt is used
 
+Select **Dependency-based (Top 7)** on **Link requirements** to keep the first four files after hybrid retrieval and MiniLM reranking, then add up to three files directly called by those candidates in Java or JSP. Unfilled slots use the original ranking. DeepSeek checks each candidate with the existing expert prompt. The equivalent CLI invocation is `python -m agents.traceability_agent link --project PROJECT --retrieval dependency`. The MiniLM cross-encoder must be cached locally.
+
+The **Evidence-based (experimental)** profile on **Link requirements** adds filename, path, and declaration terms to hybrid retrieval, reranks a pool of at least 20 candidates with the locally cached MiniLM cross-encoder, and checks code quotes. Direct matches can be approved automatically, and supporting matches go to review. The verifier checks wider context once when a focused excerpt leaves insufficient evidence. The equivalent CLI options are `--retrieval structured --rerank --prompt trace-evidence`. Use `--dry-run` for an evaluation against the existing graph.
+
 `link` uses `--prompt expert` by default. `--prompt evidence` makes the model quote code that satisfies the requirement and checks the quote: it gave 82% precision against 58% for `expert` on 36 hand-checked PetClinic links, at the cost of missing about a third of the correct links (see `docs/c4_reranker_and_stage1_analysis.md`, section 5.y). It is not the default because on a small project (BMI) it rejected correct links, so the lenient expert prompt is used for linking and for re-checking (`monitor`, `changed`), which also keeps older links from decaying by accident.
 
 ## Connection with Component 3 (RVUs and evidence)

@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from typing import Optional, Sequence
 
-from agents.traceability_agent.config import TOP_K
+from agents.traceability_agent.config import DEPENDENCY_TOP_K, TOP_K
 
 RUNS_DIR = Path(__file__).resolve().parents[2] / "data" / "runs"
 
@@ -36,6 +36,8 @@ def _build_llm(prompt: str):  # noqa: ANN202
     load_dotenv()
     short = (os.getenv("LLM_SHORT_REASONING") or "").strip().lower() in ("1", "true", "yes")
     shorten = prompts.with_short_reasoning if short else (lambda text: text)
+    if prompt == "trace-evidence":
+        return LLMClient(system_prompt=shorten(prompts.TRACE_EVIDENCE_SYSTEM_PROMPT), response_mode="trace_evidence")
     if prompt == "evidence":
         return LLMClient(system_prompt=shorten(prompts.EVIDENCE_SYSTEM_PROMPT), response_mode="evidence")
     if prompt == "generic":
@@ -60,13 +62,26 @@ def cmd_link(args: argparse.Namespace) -> int:
     from shared.embeddings.embedder import Embedder, configured_extra_embedders
     from shared.uskg.client import USKGClient
 
+    dependency = args.retrieval == "dependency"
+    if args.top_k is None:
+        args.top_k = DEPENDENCY_TOP_K if dependency else TOP_K
+    if dependency and args.top_k != DEPENDENCY_TOP_K:
+        raise SystemExit("Dependency retrieval uses Top 7.")
+    reranker = None
+    if args.rerank or dependency:
+        from sentence_transformers import CrossEncoder
+
+        from agents.traceability_agent.rerank import MODEL_NAME
+
+        reranker = CrossEncoder(MODEL_NAME, max_length=512, local_files_only=True)
     with USKGClient() as uskg:
         logger = RunLogger.new(RUNS_DIR, f"link-{args.retrieval}-top{args.top_k}")
         agent = TraceabilityAgent(
             uskg=uskg, embedder=Embedder(), llm=_build_llm(args.prompt), retrieval=args.retrieval,
             top_k=args.top_k, run_logger=logger, project=args.project,
             # TF-IDF + MiniLM + the fine-tuned CodeBERT (when present), see configured_extra_embedders
-            extra_embedders=configured_extra_embedders() if args.retrieval == "hybrid" else [],
+            extra_embedders=configured_extra_embedders() if args.retrieval in ("hybrid", "structured", "dependency") else [],
+            reranker=reranker,
         )
         sources, targets = agent.load_artifacts()
         if args.requirement:  # link only these requirements (e.g. a newly added one)
@@ -86,7 +101,8 @@ def cmd_link(args: argparse.Namespace) -> int:
         logger.emit("run_start", dataset="neo4j", method="link", retrieval=args.retrieval, prompt=args.prompt,
                     top_k=args.top_k, sources=[a.id for a in sources], n_targets=len(targets),
                     gold_pairs=0, true_links=0, project=args.project,
-                    embedders=[agent.embedder.model_name, *[e.model_name for e in agent.extra_embedders]])
+                    embedders=[agent.embedder.model_name, *[e.model_name for e in agent.extra_embedders]],
+                    reranker=MODEL_NAME if reranker is not None else None)
         candidates = agent.find_candidates(sources, targets)
         existing = {(t.source_id, t.target_id) for t in uskg.get_traces()}
         candidates = [c for c in candidates if (c.source.id, c.target.id) not in existing]
@@ -271,14 +287,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub.add_parser("setup", help="create Neo4j indexes").set_defaults(func=cmd_setup)
 
     p = sub.add_parser("link", help="find + verify links and write them")
-    p.add_argument("--top-k", type=int, default=TOP_K)
+    p.add_argument("--top-k", type=int)
     p.add_argument("--limit-sources", type=int)
     p.add_argument("--only-unlinked", action="store_true", help="only requirements that have no trace link yet")
     p.add_argument("--requirement", action="append", help="link only this requirement id (repeatable)")
     p.add_argument("--project", help="only this project / repository")
-    p.add_argument("--retrieval", choices=["hybrid", "embeddings", "tfidf"], default="hybrid")
-    p.add_argument("--prompt", choices=["expert", "generic", "evidence"], default="expert",
-                   help="evidence (default): the model must quote code that satisfies the requirement; expert: persona prompt, more lenient; generic: ablation")
+    p.add_argument("--retrieval", choices=["hybrid", "structured", "dependency", "embeddings", "tfidf"], default="hybrid")
+    p.add_argument("--prompt", choices=["expert", "generic", "evidence", "trace-evidence"], default="expert",
+                   help="trace-evidence distinguishes direct and supporting links and checks code quotes")
+    p.add_argument("--rerank", action="store_true", help="rerank a local Top 20 pool with MiniLM")
     p.add_argument("--dry-run", action="store_true", help="verify but do not write")
     p.set_defaults(func=cmd_link)
 

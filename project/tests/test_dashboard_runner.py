@@ -103,6 +103,22 @@ def test_link_a_specific_requirement_builds_the_right_command_and_rejects_bad_id
             runner.validate({"kind": "link", "requirement_ids": bad})
 
 
+def test_evidence_profile_uses_the_evaluated_pipeline():
+    params = runner.validate({"kind": "link", "top_k": 7, "profile": "evidence"})
+    command = runner.build_command(params)
+    assert command[command.index("--retrieval") + 1] == "structured"
+    assert command[command.index("--prompt") + 1] == "trace-evidence"
+    assert "--rerank" in command
+
+
+def test_dependency_profile_uses_top_seven_and_expert_verifier():
+    params = runner.validate({"kind": "link", "top_k": 20, "profile": "dependency"})
+    command = runner.build_command(params)
+    assert command[command.index("--retrieval") + 1] == "dependency"
+    assert command[command.index("--prompt") + 1] == "expert"
+    assert command[command.index("--top-k") + 1] == "7"
+
+
 def test_only_unlinked_links_all_requirements_without_a_link():
     p = runner.validate({"kind": "link", "project": "spring-petclinic", "top_k": 3, "limit_sources": 0, "only_unlinked": True})
     cmd = runner.build_command(p)

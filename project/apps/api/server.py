@@ -350,6 +350,31 @@ def get_pr_curve(q: dict) -> dict:
     return _cached(f"prcurve:{project}", 3, compute)
 
 
+def get_pipeline_breakdown(q: dict) -> dict:
+    project = _project(q.get("project"))
+    if not project:
+        raise ApiError(400, "Choose a project first.")
+
+    def compute() -> dict:
+        from agents.traceability_agent.selfcheck import gold_path
+        from apps.api import pipeline_breakdown
+        from shared.uskg.client import USKGClient
+
+        path = gold_path(project)
+        if path is None:
+            return {"no_ground_truth": True}
+        shortlists = history.latest_link_shortlists(project)
+        gold = [(row["source_id"], row["target_id"]) for row in json.loads(path.read_text(encoding="utf-8"))]
+        traces = []
+        if shortlists:
+            _need_neo4j()
+            with USKGClient() as uskg:
+                traces = uskg.get_traces(project=project)
+        return pipeline_breakdown.build(gold, shortlists, traces)
+
+    return _cached(f"pipeline-breakdown:{project}", 3, compute)
+
+
 def get_completeness(q: dict) -> dict:
     """Traceability completeness per requirement (0-100) and orphan requirements; no C3 evidence figure is available yet."""
     project = _project(q.get("project"))
@@ -458,17 +483,33 @@ def post_import(body: dict) -> dict:
     return result
 
 
+def _link_profile(body: dict) -> dict:
+    choice = body.get("profile", "standard")
+    if choice not in ("standard", "evidence", "dependency"):
+        raise ApiError(400, "Unknown link profile.")
+    return {"profile": choice} if choice != "standard" else {}
+
+
+def _link_top_k(body: dict, project: str, profile: dict) -> int:
+    if profile.get("profile") == "dependency":
+        from agents.traceability_agent.config import DEPENDENCY_TOP_K
+
+        return DEPENDENCY_TOP_K
+    return int(body.get("top_k") or _suggested_top_k(project))
+
+
 def post_link(body: dict) -> dict:
     project = _project(body.get("project"))
     if not project:
         raise ApiError(400, "Choose a project first.")
     _need_neo4j()
     _need_idle()
+    profile = _link_profile(body)
     try:
-        top_k = int(body.get("top_k") or _suggested_top_k(project))
+        top_k = _link_top_k(body, project, profile)
         added = demo.add_requirement(str(body.get("text", "")), str(body.get("id", "")), project)
         started = runner.start({"kind": "link", "requirement_ids": [added["id"]], "top_k": top_k,
-                                "retrieval": "hybrid", "project": project})
+                                "retrieval": "hybrid", "project": project, **profile})
     except (demo.DemoError, runner.RunnerError, ValueError, TypeError) as exc:
         raise ApiError(400, str(exc)) from exc
     _forget()
@@ -503,6 +544,7 @@ def post_link_existing(body: dict) -> dict:
         raise ApiError(400, "Choose a project first.")
     _need_neo4j()
     _need_idle()
+    profile = _link_profile(body)
     info = sources.neo4j_unlinked(project)
     if not info["requirements"]:
         raise ApiError(400, "This project has no requirements yet.")
@@ -511,13 +553,13 @@ def post_link_existing(body: dict) -> dict:
     if not info["unlinked"]:
         raise ApiError(400, "Every requirement of this project already has a trace link.")
     try:
-        top_k = int(body.get("top_k") or _suggested_top_k(project))
+        top_k = _link_top_k(body, project, profile)
         ids = body.get("requirement_ids")
         if ids is not None and (not isinstance(ids, list) or not ids or len(ids) > 20
                                 or not all(isinstance(rid, str) and rid in info["ids"] for rid in ids)):
             raise ApiError(400, "Select 1–20 unlinked requirements from this project.")
         params = {"kind": "link", "project": project, "top_k": top_k, "retrieval": "hybrid",
-                  "limit_sources": 0}
+                  "limit_sources": 0, **profile}
         params.update({"requirement_ids": list(dict.fromkeys(ids))} if ids is not None else {"only_unlinked": True})
         started = runner.start(params)
     except (runner.RunnerError, ValueError, TypeError) as exc:
@@ -625,6 +667,7 @@ GET_ROUTES: dict[str, Callable[[dict], Any]] = {
     "/api/repo-sync": get_repo_sync, "/api/health": get_health, "/api/projects": get_projects, "/api/activity": get_activity,
     "/api/link-runs": get_link_runs, "/api/change-runs": get_change_runs, "/api/notifications/recent": get_notifications, "/api/files": get_files,
     "/api/graph": get_graph, "/api/unlinked": get_unlinked, "/api/results": get_results,
+    "/api/pipeline-breakdown": get_pipeline_breakdown,
     "/api/links": get_links, "/api/candidates": get_candidates, "/api/review-queue": get_review_queue, "/api/completeness": get_completeness, "/api/analysis": get_analysis, "/api/export": get_export, "/api/analytics": get_analytics, "/api/c3": get_c3, "/api/selfcheck": get_selfcheck, "/api/pr-curve": get_pr_curve, "/api/labeling": get_labeling, "/api/code-text": get_code_text,
 }
 POST_ROUTES: dict[str, Callable[[dict], Any]] = {

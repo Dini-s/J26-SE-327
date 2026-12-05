@@ -8,7 +8,7 @@ user can pick; the suggestion is a rule of thumb, not a measured optimum (see do
 
 from __future__ import annotations
 
-LADDER: tuple[int, ...] = (1, 3, 5, 10, 20, 50, 100)
+LADDER: tuple[int, ...] = (1, 3, 5, 7, 10, 20, 50, 100)
 MAX_K = LADDER[-1]
 
 

@@ -127,6 +127,21 @@ def zscore_fuse(matrices: Sequence[np.ndarray]) -> np.ndarray:
     return fused
 
 
+def add_structure_signal(scores: np.ndarray, sources: Sequence[Artifact], targets: Sequence[Artifact]) -> np.ndarray:
+    """Add a modest identifier/path score to the existing hybrid ranking."""
+    from agents.traceability_agent.preprocess import structure_text
+
+    if not any(structure_text(target) for target in targets):
+        return scores
+    try:
+        structural = tfidf_matrix(sources, targets, structure_text)
+    except ValueError as exc:
+        if "empty vocabulary" not in str(exc):
+            raise
+        return scores
+    return scores + 0.5 * zscore_fuse([structural])
+
+
 def hybrid_matrix(
     sources: Sequence[Artifact],
     targets: Sequence[Artifact],

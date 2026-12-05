@@ -1,6 +1,7 @@
 import { linkLabel, linkTone } from "../component/traceability/linkStatus";
 import { useMemo, useState } from "react";
 import { Activity, FileWarning, Gauge, Percent, Search } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useApi, useProject } from "../api/c4";
 import { Card, Chip, ConfBar, EmptyState, FileBadge, MeterBar, Metric, PageHeader, Segmented, Tabs } from "../component/traceability/ui";
 import { BarChart, Timeline } from "../component/traceability/charts";
@@ -8,7 +9,7 @@ import { shortName } from "../component/traceability/utils";
 
 const SEC_PER_CHECK = 52; // measured LLM time per link on the CPU-only server
 
-function Insights({ a }) {
+function Insights({ a, breakdown }) {
   return (
     <div className="space-y-5">
       <section className="grid grid-cols-2 gap-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:grid-cols-4">
@@ -17,6 +18,8 @@ function Insights({ a }) {
         <Metric label="Pending review" value={a.pendingReviewLinks ?? a.reviewLinks ?? 0} icon={Activity} tone="amber" />
         <Metric label="Decay events" value={a.decayEvents} icon={FileWarning} tone={a.decayEvents ? "red" : "slate"} />
       </section>
+
+      <PipelineBreakdown result={breakdown} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-3">
         <Card title="Link confidence" description="How sure the AI was about each verified link.">
@@ -77,6 +80,43 @@ function Insights({ a }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+function PipelineBreakdown({ result }) {
+  const data = result.data;
+  const rows = [
+    ["missed_shortlist", "Missed the shortlist", "The latest run left these links out of its candidates."],
+    ["rejected_by_ai", "Rejected by the AI", "The verifier checked these candidates and declined to keep them."],
+    ["pending_review", "Waiting for review", "These candidates are currently in the human review queue."],
+  ];
+  return (
+    <Card title="Link pipeline breakdown">
+      {result.error ? <EmptyState title="Unable to load the breakdown">{result.error}</EmptyState>
+        : !data ? <EmptyState title="Loading the breakdown…" />
+        : data.no_ground_truth ? <EmptyState title="This project has no reference links">A labelled reference set is needed to measure which correct links the pipeline missed. Open <Link to="/traceability/labeling" className="text-indigo-600 underline">Evaluate links</Link> to review saved candidates.</EmptyState>
+        : !data.known_links ? <EmptyState title="No completed link runs for labelled requirements">After a completed linking run, its shortlist and verdicts will appear here.</EmptyState>
+        : (
+          <>
+            <p className="mb-4 text-sm text-slate-500">
+              {data.known_links} reference links across {data.requirements} requirements. Counts use the current saved status where available and the latest completed run for each requirement otherwise.
+            </p>
+            <ul className="grid gap-3 sm:grid-cols-3">
+              {rows.map(([key, label, description]) => (
+                <li key={key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <p className="text-sm font-medium text-slate-700">{label}</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{data.counts[key]} <span className="text-sm font-normal text-slate-500">({Math.round(data.counts[key] / data.known_links * 100)}%)</span></p>
+                  <p className="mt-1 text-xs text-slate-500">{description}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-slate-500">
+              {data.counts.verified} approved · {data.counts.rejected} rejected after review · {data.counts.decayed} decayed · {data.counts.unresolved} without a saved decision
+            </p>
+            {data.counts.pending_review > 0 && <Link to="/traceability/labeling" className="mt-3 inline-block text-sm font-medium text-indigo-600 hover:underline">Open review queue</Link>}
+          </>
+        )}
+    </Card>
   );
 }
 
@@ -234,6 +274,7 @@ const TraceabilityAnalytics = () => {
   const links = useApi(enc ? `/api/links?project=${enc}` : null);
   const c3 = useApi(enc ? `/api/c3?project=${enc}` : null);
   const pr = useApi(enc ? `/api/pr-curve?project=${enc}` : null);
+  const breakdown = useApi(enc ? `/api/pipeline-breakdown?project=${enc}` : null);
   const [tab, setTab] = useState("insights");
   const all = useMemo(() => links.data?.links ?? [], [links.data]);
 
@@ -247,7 +288,7 @@ const TraceabilityAnalytics = () => {
       />
       <Tabs value={tab} onChange={setTab} items={[{ id: "insights", label: "Insights" }, { id: "pr", label: "Precision vs recall" }, { id: "impact", label: "Impact analysis" }]} />
       <div className="mt-4">
-        {tab === "insights" && (analytics.data ? <Insights a={analytics.data} /> : <Card><EmptyState title="Loading analytics..." /></Card>)}
+        {tab === "insights" && (analytics.data ? <Insights a={analytics.data} breakdown={breakdown} /> : <Card><EmptyState title="Loading analytics..." /></Card>)}
         {tab === "pr" && <PrecisionRecall data={pr.data} />}
         {tab === "impact" && <Impact links={all} c3={c3.data} />}
       </div>

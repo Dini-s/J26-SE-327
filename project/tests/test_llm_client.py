@@ -5,6 +5,19 @@ import pytest
 from shared.llm.client import LLMResponseError
 
 
+def test_trace_evidence_routes_supporting_links_to_review_and_rejects_invented_quotes():
+    from shared.llm.client import parse_trace_evidence_reply
+    from shared.schemas.link_policy import approval_status
+
+    code = "public void addPatient() {\n    savePatient();\n}"
+    supporting = parse_trace_evidence_reply({"match": "supporting", "evidence": "savePatient();"}, code)
+    assert supporting["is_linked"] and approval_status(supporting["confidence"]) == "pending_review"
+    direct = parse_trace_evidence_reply({"match": "direct", "evidence": "public void addPatient()"}, code)
+    assert direct["is_linked"] and approval_status(direct["confidence"]) == "verified"
+    invalid = parse_trace_evidence_reply({"match": "direct", "evidence": "removePatient();"}, code)
+    assert not invalid["is_linked"] and invalid["needs_context"]
+
+
 def test_evidence_reply_needs_a_quote_that_is_really_in_the_code():
     from shared.llm.client import parse_evidence_reply
 

@@ -11,10 +11,10 @@ const project = 'aspire/long-project-name';
 const first = { requirement: 'REQ-1', requirementText: 'Calculate $\\text{weight} / \\text{height}^2$.', code: `${project}:src/BMICalculator.java`, confidence: 0.6, status: 'pending_review', textHash: 'version-hash', label: null, reason: 'Implements the formula.' };
 const second = { ...first, requirement: 'REQ-2', code: `${project}:Person.java` };
 const stats = { labelled: 0, sample: 2, correct: 0, wrong: 0, unsure: 0, precision: null, ci95: null, byConfidence: [] };
-const fixtureRun = { id: 'run-1', state: 'finished', started: '2026-10-20T00:00:00Z', finished: '2026-10-20T00:05:28Z', linked: 2, done: 3, total: 3, requirements: ['REQ-1'], candidates: [
-  { target: first.code, requirement: 'REQ-1', decision: 'linked', confidence: 0.6, reason: 'Formula implementation', seconds: 14 },
-  { target: second.code, requirement: 'REQ-1', decision: 'not linked', confidence: 0.1, reason: 'Only data fields', seconds: 279 },
-  { target: `${project}:BMIMainApp.java`, requirement: 'REQ-1', decision: 'linked', confidence: 0.9, reason: 'Calls calculator', seconds: 32 },
+const fixtureRun = { id: 'run-1', state: 'finished', started: '2026-10-20T00:00:00Z', finished: '2026-10-20T00:05:28Z', linked: 1, pending: 1, done: 3, total: 3, requirements: ['REQ-1'], candidates: [
+  { target: first.code, requirement: 'REQ-1', decision: 'review', isLinked: true, confidence: 0.75, reason: 'Formula implementation', seconds: 14 },
+  { target: second.code, requirement: 'REQ-1', decision: 'not linked', isLinked: false, confidence: 0.9, reason: 'Only data fields', seconds: 279 },
+  { target: `${project}:BMIMainApp.java`, requirement: 'REQ-1', decision: 'linked', isLinked: true, confidence: 0.9, reason: 'Calls calculator', seconds: 32 },
 ] };
 let posts, items, unlinked, runs, write, fullCode;
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { resolve, promise }; };
@@ -76,6 +76,23 @@ describe('link creation and run results', () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].body.requirement_ids).toEqual(['REQ-2']);
   });
+  it('submits the dependency profile with a fixed Top 7', async () => {
+    unlinked = { requirements: 1, unlinked: 1, ids: ['REQ-1'], codeFiles: 20 };
+    render(tree(TraceabilityLink));
+    fireEvent.change(await screen.findByLabelText('Linking profile'), { target: { value: 'dependency' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create trace links' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body.profile).toBe('dependency');
+    expect(posts[0].body.top_k).toBe(7);
+  });
+  it('submits the evidence profile through the normal linking action', async () => {
+    unlinked = { requirements: 1, unlinked: 1, ids: ['REQ-1'], codeFiles: 20 };
+    render(tree(TraceabilityLink));
+    fireEvent.change(await screen.findByLabelText('Linking profile'), { target: { value: 'evidence' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create trace links' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body.profile).toBe('evidence');
+  });
   it('handles empty requirements and offers a new requirement tab', async () => {
     unlinked = { requirements: 0, unlinked: 0, codeFiles: 3 };
     render(tree(TraceabilityLink));
@@ -93,10 +110,11 @@ describe('link creation and run results', () => {
   });
   it('shows one result summary and filename decisions, with paths inside details', async () => {
     const { container } = render(<MemoryRouter><RunResult run={fixtureRun} texts={{ 'REQ-1': first.requirementText }} /></MemoryRouter>);
-    expect(screen.getByText('2 approved · 0 need review · 3 files checked · 5m 28s')).toBeTruthy();
+    expect(screen.getByText('1 approved · 1 need review · 3 files checked · 5m 28s')).toBeTruthy();
     expect(screen.getByText('BMICalculator.java')).toBeTruthy();
-    expect(screen.getAllByText('Approved')).toHaveLength(2);
-    expect(screen.getByText('Not selected')).toBeTruthy();
+    expect(screen.getByText('Match · 90% confidence').closest('summary').textContent).toContain('Approved');
+    expect(screen.getByText('No match · 90% confidence').closest('summary').textContent).toContain('Not selected');
+    expect(screen.getByText('Match · 75% confidence').closest('summary').textContent).toContain('Needs review');
     expect(screen.queryByText('Step 1 (done)')).toBeNull();
     const path = screen.getByText('src/BMICalculator.java');
     expect(path.closest('details').open).toBe(false);

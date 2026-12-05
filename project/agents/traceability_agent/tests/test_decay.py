@@ -243,6 +243,21 @@ def test_changed_number_decays_without_asking_the_llm():
     llm.verify_link.assert_not_called()
 
 
+def test_changed_spring_http_method_decays_without_asking_the_llm():
+    from agents.traceability_agent.semdiff import fingerprint_pair
+
+    original = CODE.model_copy(update={"text": '@PutMapping("/owners")'})
+    edited = original.model_copy(update={"text": '@PostMapping("/owners")'})
+    link = link_for(REQ, original, sem_fingerprint=fingerprint_pair(REQ, original))
+    store = InMemoryUSKG([REQ, edited], [link])
+    llm = llm_returning(0.95)
+
+    result, = DecayDetector(store, llm).run()
+
+    assert result.decayed and "HTTP methods changed: ['PUT'] -> ['POST']" in result.reason
+    llm.verify_link.assert_not_called()
+
+
 def test_reverting_the_change_recovers_because_the_fingerprint_is_the_verified_one():
     from agents.traceability_agent.semdiff import fingerprint_pair
 

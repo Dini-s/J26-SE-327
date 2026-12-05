@@ -14,6 +14,7 @@ import urllib.request
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RUNS_DIR = Path(os.getenv("DASHBOARD_RUNS_DIR", PROJECT_ROOT / "data" / "runs"))
@@ -90,8 +91,12 @@ def llm_status() -> dict[str, Any]:
     base = (os.getenv("LLM_BASE_URL") or "").rstrip("/")
     if not base:
         return {"configured": False}
-    url = base[:-3] if base.endswith("/v1") else base
-    request = urllib.request.Request(url + "/api/version")
+    if urlsplit(base).hostname == "api.deepseek.com":
+        url = base + "/models"
+    else:
+        root = base[:-3] if base.endswith("/v1") else base
+        url = root + "/api/version"
+    request = urllib.request.Request(url)
     if os.getenv("LLM_API_KEY"):
         request.add_header("Authorization", f"Bearer {os.getenv('LLM_API_KEY')}")
     try:

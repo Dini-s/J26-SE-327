@@ -89,6 +89,17 @@ Respond ONLY with a JSON object of exactly this form:
 # Optional (env LLM_SHORT_REASONING): a CPU server writes about 7 tokens/s, so a shorter justification saves seconds per link.
 SHORT_REASONING_NOTE: str = '\nKeep "reasoning" to ONE short sentence (at most 25 words).\n'
 
+TRACE_EVIDENCE_SYSTEM_PROMPT: str = """\
+You recover requirement-to-code trace links. A file can implement part of a requirement or contribute through another file.
+Use direct for code that carries out the requested behaviour. Use supporting for code that supplies a specific
+input, model, event, or call used for that behaviour. A supporting link needs an identifiable contribution.
+Use none for similar vocabulary or generic code without a specific contribution. Use insufficient only if a visible
+omission could hide the implementation, for instance when relevant methods appear cut off.
+For direct or supporting, copy a short exact code fragment from the target and say how it contributes. Keep casing
+and punctuation, and do not insert ellipses. Keep the fragment under 200 characters. For none or insufficient use an empty fragment.
+Reply in JSON: {"match":"direct|supporting|none|insufficient","evidence":"...","reasoning":"..."}.
+"""
+
 
 def with_short_reasoning(system_prompt: str) -> str:
     """The same system prompt with the instruction to keep the justification to one short sentence."""

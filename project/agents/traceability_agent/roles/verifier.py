@@ -37,6 +37,18 @@ class Verifier:
             target_text = focus_code(target_text, source_text, self.focus_chars)
         return source.model_copy(update={"text": source_text}), target.model_copy(update={"text": target_text})
 
+    def check_pair(self, source: Artifact, target: Artifact) -> tuple[dict, int]:
+        """Verify a pair and widen the context once when the model explicitly needs it."""
+        source_art, target_art = self.inputs(source, target)
+        if not target_art.text.strip():
+            return {"is_linked": False, "confidence": 0.0, "reasoning": "No implementation to verify."}, 0
+        result = self.llm.verify_link(source_art, target_art)
+        if self.focus_chars and result.get("needs_context"):
+            full_text = llm_text(target)
+            if full_text != target_art.text:
+                return self.llm.verify_link(source_art, target_art.model_copy(update={"text": full_text})), 2
+        return result, 1
+
     def verify(
         self,
         candidates: list[Candidate],
@@ -57,11 +69,7 @@ class Verifier:
         for index, candidate in enumerate(candidates, start=1):
             try:
                 started = time.perf_counter()
-                source_art, target_art = self.inputs(candidate.source, candidate.target)
-                target_text = target_art.text
-                result = (self.llm.verify_link(source_art, target_art)
-                          if target_text.strip() else {"is_linked": False, "confidence": 0.0,
-                                                       "reasoning": "No implementation to verify."})
+                result, api_calls = self.check_pair(candidate.source, candidate.target)
                 elapsed = time.perf_counter() - started
                 if latencies is not None:
                     latencies.append(elapsed)
@@ -86,6 +94,8 @@ class Verifier:
                         reasoning=str(result.get("reasoning", "")),
                         latency=round(elapsed, 2),
                         kept=kept,
+                        api_calls=api_calls,
+                        match_type=result.get("match_type"),
                         approval_status=approval_status(confidence, kept),
                     )
                 if not kept:

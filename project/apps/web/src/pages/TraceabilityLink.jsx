@@ -11,6 +11,7 @@ import RequirementText from "../component/traceability/RequirementText";
 import { codeLocation } from "../component/traceability/utils";
 
 const clock = (iso) => iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+const confidencePercent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2 });
 const duration = (start, end) => {
   const seconds = Math.max(0, Math.round(((end ? new Date(end) : new Date()) - new Date(start)) / 1000));
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
@@ -25,10 +26,14 @@ function Candidate({ candidate, running }) {
   const waiting = candidate.decision === "waiting";
   const review = candidate.decision === "review";
   const decision = review ? "Needs review" : saved ? "Approved" : waiting ? running ? "Checking" : "Not checked" : "Not selected";
+  const verdict = candidate.isLinked === true ? "Match" : candidate.isLinked === false ? "No match" : "Verdict unavailable";
+  const evidenceVerdict = { direct: "Direct match", supporting: "Supporting match", none: "No match", insufficient: "Insufficient evidence" }[candidate.matchType];
   return <details className="group border-b border-slate-100 last:border-0">
     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 py-3 text-xs [&::-webkit-details-marker]:hidden">
       <span className="min-w-[120px] flex-1 break-all font-medium text-slate-700">{file.name}</span>
-      <span className="whitespace-nowrap tabular-nums text-slate-400">AI {candidate.confidence == null ? "—" : Number(candidate.confidence).toFixed(2)}</span>
+      {!waiting && <span className="whitespace-nowrap tabular-nums text-slate-500">
+        {evidenceVerdict || verdict}{!evidenceVerdict && candidate.confidence != null && ` · ${confidencePercent.format(candidate.confidence)} confidence`}
+      </span>}
       <StatusBadge type={saved ? "success" : waiting ? "info" : "warning"}>{decision}</StatusBadge>
       <ChevronDown size={13} className="text-slate-400 group-open:rotate-180" />
     </summary>
@@ -62,11 +67,13 @@ export function RunResult({ run, texts }) {
     {running && <StopRun />}
     {run.state === "stopped" && <p className="mt-2 text-xs text-amber-700">Stopped early. {Math.max(0, run.total - run.done)} candidates were not checked.</p>}
     <p className="mt-2 text-[11px] text-slate-400">Results at run time. Later code changes may affect saved links.</p>
+    {run.prompt === "trace-evidence" && <p className="mt-1 text-xs text-slate-500">Evidence-based linking</p>}
+    {run.retrieval === "dependency" && <p className="mt-1 text-xs text-slate-500">Dependency-based linking</p>}
     <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer">Pipeline details</summary><ol className="mt-2 space-y-1 pl-4"><li>1. Shortlist code: {run.candidates.length} candidates</li><li>2. AI verification: {run.done} of {run.total} checked</li><li>3. Save connections: {run.linked} links</li></ol></details>
     {run.requirements.slice(0, 20).map((id) => <section key={id} className="mt-5 border-t border-slate-100 pt-4">
       <h3 className="text-xs font-semibold text-slate-800">{id}</h3>
       <div className="mt-2 text-xs leading-6 text-slate-500"><RequirementText text={texts[id] || ""} /></div>
-      <div className="mt-3 flex justify-between border-b border-slate-100 pb-2 text-[10px] text-slate-400"><span>Candidate file</span><span>AI confidence / decision</span></div>
+      <div className="mt-3 flex justify-between border-b border-slate-100 pb-2 text-[10px] text-slate-400"><span>Candidate file</span><span>AI verdict / link status</span></div>
       {run.candidates.filter((candidate) => candidate.requirement === id).map((candidate) => <Candidate key={candidate.target} candidate={candidate} running={running} />)}
     </section>)}
     {!!(run.linked || run.pending) && <div className="mt-4 flex flex-wrap gap-4 text-xs"><Link className="text-indigo-600 hover:underline" to="/traceability">View saved links</Link><Link className="text-slate-500 hover:text-indigo-600" to="/traceability/labeling">Review candidates</Link></div>}
@@ -82,13 +89,16 @@ function LinkingWorkspace({ project, projectsError }) {
   const refresh = useCallback(() => { reloadUnlinked(); reloadRuns(); }, [reloadUnlinked, reloadRuns]);
   const { busy, reload: reloadActivity } = useActivity(refresh);
   const [mode, setMode] = useState("existing");
+  const [profile, setProfile] = useState("standard");
   const candidatesApi = useApi(enc ? `/api/candidates?project=${enc}` : null);
   const [topK, setTopK] = useState(null);
   const [topKTouched, setTopKTouched] = useState(false);
   const suggestion = candidatesApi.data;
   useEffect(() => { setTopK(null); setTopKTouched(false); }, [project]);
   // Follow the suggestion for the project until the user picks a value themselves.
-  const shownK = topKTouched && topK != null ? topK : suggestion?.suggested ?? topK ?? 10;
+  const dependency = profile === "dependency";
+  const shownK = dependency ? 7 : topKTouched && topK != null ? topK : suggestion?.suggested ?? topK ?? 10;
+  const candidateOptions = dependency ? [7] : suggestion?.options ?? [1, 3, 5, 7, 10, 20, 50, 100];
   const [chosen, setChosen] = useState([]);
   const [text, setText] = useState("");
   const [requirementId, setRequirementId] = useState("");
@@ -124,7 +134,8 @@ function LinkingWorkspace({ project, projectsError }) {
     announceActivity({ kind: "link", project });
     setLaunchedAt(Date.now());
     try {
-      const result = await postJson(existing ? "/api/link-existing" : "/api/link", existing ? { project, top_k: shownK, ...(chosen.length ? { requirement_ids: chosen } : {}) } : { project, text: text.trim(), id: requirementId.trim(), top_k: topK });
+      const options = { project, ...(profile !== "standard" ? { profile } : {}) };
+      const result = await postJson(existing ? "/api/link-existing" : "/api/link", existing ? { ...options, top_k: shownK, ...(chosen.length ? { requirement_ids: chosen } : {}) } : { ...options, text: text.trim(), id: requirementId.trim(), top_k: dependency ? shownK : topK });
       if (!mounted.current) return;
       setChosen([]);
       setSelection(existing ? null : `pending:${result.id}`);
@@ -156,12 +167,20 @@ function LinkingWorkspace({ project, projectsError }) {
             </>}
             {(mode === "new" || canLink) && <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
               <div className="text-xs text-slate-500">
-                <label>Candidates per requirement
-                  <select value={shownK} disabled={locked} onChange={(event) => { setTopK(Number(event.target.value)); setTopKTouched(true); }} className="ml-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
-                    {(suggestion?.options ?? [1, 3, 5, 10, 20, 50, 100]).map((count) => <option key={count} value={count}>{count}{count === suggestion?.suggested ? " (suggested)" : ""}</option>)}
+                <label className="mb-2 block">Linking profile
+                  <select value={profile} disabled={locked} onChange={(event) => setProfile(event.target.value)} className="ml-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
+                    <option value="dependency">Dependency-based (Top 7)</option>
+                    <option value="standard">Standard</option>
+                    <option value="evidence">Evidence-based (experimental)</option>
                   </select>
                 </label>
-                {suggestion && <p className="mt-1 max-w-md text-[11px] leading-5 text-slate-400">
+                <label>Candidates per requirement
+                  <select value={shownK} disabled={locked || dependency} onChange={(event) => { setTopK(Number(event.target.value)); setTopKTouched(true); }} className="ml-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
+                    {candidateOptions.map((count) => <option key={count} value={count}>{count}{count === suggestion?.suggested ? " (suggested)" : ""}</option>)}
+                  </select>
+                </label>
+                {dependency && <p className="mt-1 max-w-md text-[11px] leading-5 text-slate-500">Four ranked files, then up to three Java or JSP call dependencies. DeepSeek checks the shortlist.</p>}
+                {suggestion && !dependency && <p className="mt-1 max-w-md text-[11px] leading-5 text-slate-400">
                   {suggestion.codeFiles} code files. About {suggestion.minutes?.[String(shownK)] ?? "—"} min of LLM time for {suggestion.unlinked || suggestion.requirements} requirements at {shownK} candidates each. More candidates find more links but take longer.
                 </p>}
               </div>

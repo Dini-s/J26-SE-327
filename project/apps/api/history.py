@@ -31,6 +31,26 @@ def _run_dirs(runs_dir: Path) -> list[Path]:
     return sorted((d for d in runs_dir.iterdir() if (d / "events.jsonl").exists()), reverse=True)
 
 
+def latest_link_shortlists(project: str, runs_dir: Path = RUNS_DIR) -> dict[str, dict[str, Optional[bool]]]:
+    """Latest completed, non-dry-run shortlist per requirement, with recorded keep decisions."""
+    latest: dict[str, dict[str, Optional[bool]]] = {}
+    for directory in _run_dirs(runs_dir):
+        if "-link-" not in directory.name:
+            continue
+        events = read_events(directory)
+        start = next((e for e in events if e["type"] == "run_start"), {})
+        end = next((e for e in events if e["type"] == "run_end"), None)
+        if start.get("project") != project or end is None or end.get("written") is False:
+            continue
+        verdicts = {(e["source_id"], e["target_id"]): e["kept"] for e in events if e["type"] == "verdict"}
+        for event in events:
+            if event["type"] != "shortlist" or event["source_id"] in latest:
+                continue
+            source = event["source_id"]
+            latest[source] = {target["id"]: verdicts.get((source, target["id"])) for target in event["targets"]}
+    return latest
+
+
 def link_runs(project: Optional[str] = None, busy: bool = False, runs_dir: Path = RUNS_DIR) -> list[dict[str, Any]]:
     """Every link run (C4 linking requirements to code), newest first.
 
@@ -64,6 +84,8 @@ def link_runs(project: Optional[str] = None, busy: bool = False, runs_dir: Path 
                 candidates.append({
                     "requirement": e["source_id"], "target": t["id"], "file": _short(t["id"]), "score": t["score"],
                     "decision": "waiting" if v is None else ("review" if v.get("approval_status") == "pending_review" else "linked" if v["kept"] else "not linked"),
+                    "isLinked": v.get("is_linked") if v is not None else None,
+                    "matchType": v.get("match_type") if v is not None else None,
                     "confidence": v["confidence"] if v else None, "reason": v["reasoning"] if v else "",
                     "seconds": v.get("latency") if v else None,
                 })
@@ -71,7 +93,8 @@ def link_runs(project: Optional[str] = None, busy: bool = False, runs_dir: Path 
             "id": d.name, "started": start["ts"], "finished": end["ts"] if end else None,
             "state": _state(end is not None, newest_unfinished, busy),
             "project": start.get("project"), "requirements": list(start.get("sources", [])),
-            "top_k": start.get("top_k"), "total": verify["total"] if verify else len(candidates),
+            "top_k": start.get("top_k"), "prompt": start.get("prompt"), "retrieval": start.get("retrieval"),
+            "total": verify["total"] if verify else len(candidates),
             "done": len(verdicts), "linked": sum(1 for c in candidates if c["decision"] == "linked"),
             "pending": sum(c["decision"] == "review" for c in candidates),
             "candidates": candidates,

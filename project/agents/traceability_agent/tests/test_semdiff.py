@@ -43,3 +43,33 @@ def test_pair_changes_needs_a_stored_fingerprint():
     edited = tgt.model_copy(update={"text": "retries = 300"})
     assert pair_changes(stored, req, edited) == ["code numbers changed: ['3'] -> ['300']"]
     assert pair_changes(None, req, edited) == [] and pair_changes("not json", req, edited) == []
+
+
+def test_spring_request_mapping_method_change_is_reported():
+    original = '@RequestMapping(value = "/owners/{id}/edit", method = RequestMethod.PUT)'
+    edited = original.replace("RequestMethod.PUT", "RequestMethod.POST")
+    assert changes(fingerprint(original), fingerprint(edited)) == [
+        "HTTP methods changed: ['PUT'] -> ['POST']",
+    ]
+
+
+def test_equivalent_spring_annotations_and_method_list_order_are_ignored():
+    original = '''
+        @RequestMapping("/owners")
+        @PutMapping("/edit/{id:[a-z]+}")
+        @RequestMapping(path = "/status", method = {RequestMethod.GET, RequestMethod.HEAD})
+    '''
+    edited = '''
+        @RequestMapping("/owners")
+        @RequestMapping(path = "/edit/{id:[a-z]+}", method = RequestMethod.PUT)
+        @RequestMapping(path = "/status", method = {RequestMethod.HEAD, RequestMethod.GET})
+        // @PostMapping("/debug")
+        String example = "@DeleteMapping";
+    '''
+    assert changes(fingerprint(original), fingerprint(edited)) == []
+
+
+def test_legacy_fingerprint_has_no_http_method_baseline():
+    legacy = fingerprint('@PutMapping("/owners")')
+    del legacy["spring_http_methods"]
+    assert changes(legacy, fingerprint('@PostMapping("/owners")')) == []

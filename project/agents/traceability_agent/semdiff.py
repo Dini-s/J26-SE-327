@@ -3,8 +3,8 @@
 A link is verified once and its texts are later edited. A text hash only says "something changed"; the LLM then
 decides whether the link still holds, and an 8B model reading topics misses a threshold going from 3 to 300 or
 a condition turning into its opposite. This module keeps a small fingerprint of what carries behaviour
-(numbers, negations, boolean literals, comparison operators) when the link is verified and compares it with
-the fingerprint of the current text. A difference is reported with the exact change, so a reviewer can see why.
+(numbers, negations, boolean literals, comparison operators, Spring HTTP methods) when the link is verified.
+A later comparison reports the exact changes so a reviewer can see why the link was flagged.
 """
 
 import json
@@ -24,11 +24,35 @@ _BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 _LINE_COMMENT = re.compile(r"(?m)(?<![:\"'])//.*$")
 _SQL_COMMENT = re.compile(r"(?m)^\s*--.*$")
 _BANG = re.compile(r"!(?=[\w(])")
+_STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
+_SPRING_MAPPING = re.compile(
+    r"@(?:org\.springframework\.web\.bind\.annotation\.)?"
+    r"(?P<kind>Get|Post|Put|Patch|Delete|Request)Mapping\b"
+    r"(?:\s*\((?P<args>[^()]*)\))?",
+)
+_REQUEST_METHOD = re.compile(
+    r"\bmethod\s*=\s*(\{[^}]*\}|(?:RequestMethod\s*\.\s*)?[A-Z]+)"
+)
+_HTTP_METHOD = re.compile(r"\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|TRACE)\b")
 
 
 def _strip_comments(text: str) -> str:
     """Comments carry years, issue numbers and prose: they are not behaviour."""
     return _SQL_COMMENT.sub("", _LINE_COMMENT.sub("", _BLOCK_COMMENT.sub("", text)))
+
+
+def _spring_http_methods(body: str) -> dict[str, int]:
+    """Count methods declared by Spring MVC route annotations."""
+    methods: Counter[str] = Counter()
+    for mapping in _SPRING_MAPPING.finditer(_STRING_LITERAL.sub(" ", body)):
+        kind = mapping["kind"]
+        if kind == "Request":
+            method = _REQUEST_METHOD.search(mapping["args"] or "")
+            declared = set(_HTTP_METHOD.findall(method[1])) if method else set()
+            methods.update(declared or {"ANY"})
+        else:
+            methods[kind.upper()] += 1
+    return dict(sorted(methods.items()))
 
 
 def fingerprint(text: str) -> dict[str, Any]:
@@ -44,6 +68,7 @@ def fingerprint(text: str) -> dict[str, Any]:
         "true": sum(1 for w in words if w == "true"),
         "false": sum(1 for w in words if w == "false"),
         "operators": dict(sorted(Counter(m.group(0) for m in _OPERATORS.finditer(body)).items())),
+        "spring_http_methods": _spring_http_methods(body),
     }
 
 
@@ -61,6 +86,14 @@ def changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
             out.append(f"'{word}' count changed: {old.get(word, 0)} -> {new.get(word, 0)}")
     if old.get("operators", {}) != new.get("operators", {}):
         out.append(f"comparison operators changed: {old.get('operators', {})} -> {new.get('operators', {})}")
+    # A stored fingerprint may predate method tracking. Only compare captured fields.
+    old_methods = old.get("spring_http_methods")
+    new_methods = new.get("spring_http_methods")
+    if old_methods is not None and new_methods is not None and old_methods != new_methods:
+        before, after = Counter(old_methods), Counter(new_methods)
+        removed = before - after
+        added = after - before
+        out.append(f"HTTP methods changed: {sorted(removed.elements())} -> {sorted(added.elements())}")
     return out
 
 

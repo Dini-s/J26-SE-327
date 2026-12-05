@@ -26,6 +26,26 @@ def test_retriever_keeps_the_best_top_k_per_requirement():
     assert len(got) == 1 and got[0].target.id == "C1"
 
 
+def test_dependencies_keep_first_four_and_fill_unused_slots_from_original_ranking():
+    import numpy as np
+
+    from agents.traceability_agent.dependencies import expand_shortlist
+    from agents.traceability_agent.retrieval import Candidate
+
+    source = art("R1", "requirement", "register a patient")
+    controller = art("p:src/Controller.java", "code", 'PatientDAO dao; dao.save(); // new Unused()')
+    pages = [art(f"file{i}.txt", "code", "text") for i in range(1, 7)]
+    dao = art("p:src/PatientDAO.java", "code", "class PatientDAO {}")
+    unused = art("p:src/Unused.java", "code", "class Unused {}")
+    targets = [controller, *pages, dao, unused]
+    scores = np.array([[9., 8., 7., 6., 5., 4., 3., 2., 1.]])
+    baseline = [Candidate(source, target, score) for target, score in zip(targets[:7], scores[0])]
+
+    selected = expand_shortlist(baseline, [source], targets, scores, float("-inf"))
+
+    assert [candidate.target for candidate in selected] == [controller, *pages[:3], dao, *pages[3:5]]
+
+
 def test_verifier_keeps_only_confident_links_and_skips_malformed_replies():
     src = art("R1", "requirement", "send the invoice")
     tgt_a, tgt_b, tgt_c = art("C1", "code", "a"), art("C2", "code", "b"), art("C3", "code", "c")
@@ -40,3 +60,19 @@ def test_verifier_keeps_only_confident_links_and_skips_malformed_replies():
     links = Verifier(llm, pass_threshold=0.7).verify(cands, latencies=latencies)
     assert [(l.source_id, l.target_id) for l in links] == [("R1", "C1")]
     assert len(latencies) == 3  # every candidate was asked, including the malformed and rejected ones
+
+
+def test_verifier_widens_focus_once_when_evidence_is_insufficient():
+    src = art("R1", "requirement", "send the invoice")
+    full = "// description of the class\n" + "int filler;\n" * 100 + "void sendInvoice() {}"
+    target = art("C1", "code", full)
+    seen = []
+
+    class EvidenceLLM:
+        def verify_link(self, source, candidate):
+            seen.append(candidate.text)
+            return {"needs_context": len(seen) == 1, "is_linked": len(seen) == 2}
+
+    result, calls = Verifier(EvidenceLLM(), pass_threshold=0.5, focus_chars=500).check_pair(src, target)
+    assert calls == 2 and result["is_linked"]
+    assert len(seen[0]) < len(seen[1]) and seen[1] == full

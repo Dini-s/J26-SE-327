@@ -98,6 +98,12 @@ def validate(params: dict[str, Any]) -> dict[str, Any]:
     out = {"kind": kind, "dataset": dataset, "retrieval": retrieval, "top_k": top_k, "limit_sources": limit, "requirement_ids": ids}
     if kind == "link" and params.get("only_unlinked") and not ids:
         out["only_unlinked"] = True
+    if kind == "link" and params.get("profile") == "evidence":
+        out["profile"] = "evidence"
+    if kind == "link" and params.get("profile") == "dependency":
+        from agents.traceability_agent.config import DEPENDENCY_TOP_K
+
+        out.update(profile="dependency", top_k=DEPENDENCY_TOP_K)
     return {**out, "project": project} if project and kind == "link" else out
 
 
@@ -130,8 +136,13 @@ def build_command(params: dict[str, Any]) -> list[str]:
                 cmd += [flag, value]
         return cmd
     if params["kind"] == "link":
-        cmd = base_cmd + ["agents.traceability_agent", "link", "--top-k", str(params["top_k"]), "--retrieval", params["retrieval"],
-                          "--prompt", "expert"] + project   # the dashboard always uses the expert prompt (the measured one)
+        profile = params.get("profile")
+        if profile == "evidence":
+            method = ["--retrieval", "structured", "--rerank", "--prompt", "trace-evidence"]
+        else:
+            retrieval = "dependency" if profile == "dependency" else params["retrieval"]
+            method = ["--retrieval", retrieval, "--prompt", "expert"]
+        cmd = base_cmd + ["agents.traceability_agent", "link", "--top-k", str(params["top_k"])] + method + project
         for rid in params["requirement_ids"]:
             cmd += ["--requirement", rid]
         if params.get("only_unlinked"):

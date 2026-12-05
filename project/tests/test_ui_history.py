@@ -16,8 +16,8 @@ def test_link_runs_newest_first_with_decisions_and_live_state(tmp_path):
         {"type": "run_start", "ts": "2026-10-12T10:00:00+00:00", "project": "iTrust", "sources": ["NEW-001"], "top_k": 2},
         {"type": "shortlist", "source_id": "NEW-001", "targets": [{"id": "a/LoginFailureAction.java", "score": 1.0}, {"id": "AuthDAO", "score": 0.5}]},
         {"type": "verify_start", "total": 2},
-        {"type": "verdict", "source_id": "NEW-001", "target_id": "a/LoginFailureAction.java", "kept": True, "confidence": 0.8, "reasoning": "r", "latency": 30.0},
-        {"type": "verdict", "source_id": "NEW-001", "target_id": "AuthDAO", "kept": False, "confidence": 0.6, "reasoning": "x", "latency": 20.0},
+        {"type": "verdict", "source_id": "NEW-001", "target_id": "a/LoginFailureAction.java", "is_linked": True, "kept": True, "confidence": 0.9, "reasoning": "r", "latency": 30.0},
+        {"type": "verdict", "source_id": "NEW-001", "target_id": "AuthDAO", "is_linked": False, "kept": False, "confidence": 0.9, "reasoning": "x", "latency": 20.0},
         {"type": "run_end", "ts": "2026-10-12T10:01:00+00:00", "links": 1},
     ])
     _run(tmp_path, "20261012-110000-link-hybrid-top3", [
@@ -30,9 +30,11 @@ def test_link_runs_newest_first_with_decisions_and_live_state(tmp_path):
     rows = history.link_runs("iTrust", busy=False, runs_dir=tmp_path)
     assert [r["requirements"] for r in rows] == [["NEW-002"], ["NEW-001"]]
     assert rows[0]["state"] == "stopped" and rows[0]["candidates"][0]["decision"] == "waiting"
+    assert rows[0]["candidates"][0]["isLinked"] is None
     done = rows[1]
     assert done["state"] == "finished" and done["linked"] == 1 and done["done"] == 2
     assert [(c["file"], c["decision"]) for c in done["candidates"]] == [("LoginFailureAction.java", "linked"), ("AuthDAO", "not linked")]
+    assert [(c["isLinked"], c["confidence"]) for c in done["candidates"]] == [(True, 0.9), (False, 0.9)]
     # while a process runs, only the newest unfinished run (any project) is the live one
     assert history.link_runs("eTour", busy=True, runs_dir=tmp_path)[0]["state"] == "running"
     assert history.link_runs("iTrust", busy=True, runs_dir=tmp_path)[0]["state"] == "stopped"

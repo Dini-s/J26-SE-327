@@ -12,6 +12,7 @@ load_dotenv()  # so LLM_FOCUS_CHARS in .env is seen when this module is imported
 # from 23% to 33% and the hybrid from 39% to 42%. Chosen on the same labels, so slightly optimistic.
 CHUNK_WORDS: Optional[int] = 60
 TOP_K: int = 10  # max candidates shortlisted per requirement
+DEPENDENCY_TOP_K = 7
 # Min similarity to be shortlisted. None = rank by top-k only. A cutoff only loses recall:
 # on iTrust a 0.5 cosine cutoff left 43 candidates and ~1% recall; the LLM stage does the filtering.
 SIMILARITY_THRESHOLD: Optional[float] = None

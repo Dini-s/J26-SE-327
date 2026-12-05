@@ -62,6 +62,26 @@ def parse_evidence_reply(data: dict[str, Any], target_text: str) -> dict[str, An
     return {"is_linked": coverage != "none", "confidence": COVERAGE_CONFIDENCE[coverage], "reasoning": reasoning}
 
 
+def parse_trace_evidence_reply(data: dict[str, Any], target_text: str) -> dict[str, Any]:
+    """Require a literal quote for direct and supporting trace verdicts."""
+    if not isinstance(data, dict):
+        raise LLMResponseError("Expected a JSON object for the trace verdict.")
+    match = data.get("match")
+    if match not in ("direct", "supporting", "none", "insufficient"):
+        raise LLMResponseError("Unknown trace match classification.")
+    quote = str(data.get("evidence") or "").strip()
+    reasoning = str(data.get("reasoning") or "")
+    if match in ("direct", "supporting"):
+        if len(quote) < 8 or len(quote) > 200 or " ".join(quote.split()) not in " ".join(target_text.split()):
+            match = "insufficient"
+            reasoning = f"The supplied quote could not be verified. {reasoning}"
+        else:
+            reasoning = f'{reasoning} Evidence: "{quote}"'
+    scores = {"direct": COVERAGE_CONFIDENCE["full"], "supporting": COVERAGE_CONFIDENCE["partial"], "none": 0.0, "insufficient": 0.0}
+    return {"is_linked": match in ("direct", "supporting"), "confidence": scores[match], "reasoning": reasoning,
+            "match_type": match, "needs_context": match == "insufficient"}
+
+
 class LLMClient:
     """OpenAI chat wrapper that returns structured (JSON) verdicts, never free text."""
 
@@ -109,7 +129,7 @@ class LLMClient:
         self.base_url = base_url or os.getenv("LLM_BASE_URL") or None
         self.api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or None
         self.timeout: float = timeout or float(os.getenv("LLM_TIMEOUT") or 120.0)
-        if response_mode not in ("score", "evidence"):
+        if response_mode not in ("score", "evidence", "trace_evidence"):
             raise ValueError(f"Unknown response_mode: {response_mode!r}")
         self.response_mode = response_mode
         self.system_prompt = system_prompt
@@ -182,6 +202,8 @@ class LLMClient:
             data = json.loads(content)
             if self.response_mode == "evidence":
                 return VerificationResult(**parse_evidence_reply(data, target_text)).model_dump()
+            if self.response_mode == "trace_evidence":
+                return parse_trace_evidence_reply(data, target_text)
             return VerificationResult(**data).model_dump()
         except (json.JSONDecodeError, ValidationError, TypeError) as exc:
             raise LLMResponseError(f"Malformed model response: {content!r}") from exc
