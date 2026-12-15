@@ -1,0 +1,6 @@
+"repository","snapshot","package","fan_in","fan_out","total_coupling","distinct_incoming_packages","distinct_outgoing_packages","instability"
+"R01_spring_petclinic","2023","root","0","0","0","0","0","0"
+"R01_spring_petclinic","2023","model","8","2","10","2","0","0.2"
+"R01_spring_petclinic","2023","owner","21","25","46","0","1","0.5435"
+"R01_spring_petclinic","2023","system","0","0","0","0","0","0"
+"R01_spring_petclinic","2023","vet","6","8","14","0","1","0.5714"
