@@ -1,0 +1,16 @@
+{
+  "components_file": "C:\\Users\\ACER\\Desktop\\Research\\J26-SE-327\\project\\data\\processed\\arcan\\latest_components.csv",
+  "smells_file": "C:\\Users\\ACER\\Desktop\\Research\\J26-SE-327\\project\\data\\processed\\arcan\\latest_smells.csv",
+  "database_file": "C:\\Users\\ACER\\Desktop\\Research\\J26-SE-327\\project\\data\\processed\\arcan\\arcan_stage4.sqlite",
+  "output_file": "C:\\Users\\ACER\\Desktop\\Research\\J26-SE-327\\project\\data\\processed\\arcan\\arcan_component_smell_dataset.csv",
+  "output_component_rows": 1349539,
+  "total_edges_scanned": 144726276,
+  "latest_version_edges": 31032161,
+  "outside_latest_version_edges": 113694115,
+  "matched_edges": 28161251,
+  "qualifying_edges": 28024112,
+  "unmatched_smell_edges": 0,
+  "unmatched_component_edges": 2870910,
+  "invalid_rows": 0,
+  "atdi_threshold": 10
+}
