@@ -1,0 +1,14 @@
+{
+  "components": {
+    "total_rows_scanned": 9920863,
+    "latest_version_rows": 1349539,
+    "output_file": "C:\\Users\\ACER\\Desktop\\Research\\J26-SE-327\\project\\data\\processed\\arcan\\latest_components.csv",
+    "attempt": 1
+  },
+  "smells": {
+    "total_rows_scanned": 4929603,
+    "latest_version_rows": 812475,
+    "output_file": "C:\\Users\\ACER\\Desktop\\Research\\J26-SE-327\\project\\data\\processed\\arcan\\latest_smells.csv",
+    "attempt": 1
+  }
+}
