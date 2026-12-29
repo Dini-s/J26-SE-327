@@ -3,10 +3,21 @@ import csv
 import re
 from pathlib import Path
 
+from agents.repository_agent.parsers.source_discovery import (
+    discover_source_files,
+    to_windows_long_path,
+)
 
-JAVA_PACKAGE_PATTERN = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
 
-JAVA_IMPORT_PATTERN = re.compile(r"^\s*import\s+(?!static\s)([\w.]+)\s*;", re.MULTILINE)
+JAVA_PACKAGE_PATTERN = re.compile(
+    r"^[ \t]*package[ \t]+(.*?);",
+    re.MULTILINE | re.DOTALL,
+)
+
+JAVA_IMPORT_PATTERN = re.compile(
+    r"^[ \t]*import[ \t]+(static[ \t]+)?([\w.]+(?:\.\*)?)[ \t]*;",
+    re.MULTILINE,
+)
 
 TYPE_PATTERN = re.compile(r"\b(?:class|interface|enum|record)\s+([A-Za-z_$][\w$]*)\b")
 
@@ -26,23 +37,27 @@ EXCLUDED_DIRS = {
 
 
 def read_java_file(java_file: Path):
-    """Read Java source files, including long paths and legacy encodings."""
+    """Read Java source files using shared Windows long-path handling."""
 
-    path_text = str(java_file.resolve())
-
-    # Support extended-length paths on Windows.
-    if path_text.startswith("\\\\"):
-        path_text = "\\\\?\\UNC\\" + path_text[2:]
-    elif len(path_text) >= 248 and not path_text.startswith("\\\\?\\"):
-        path_text = "\\\\?\\" + path_text
+    path_text = to_windows_long_path(java_file)
 
     try:
-        return Path(path_text).read_text(encoding="utf-8")
+        with open(
+            path_text,
+            "r",
+            encoding="utf-8",
+        ) as file:
+            return file.read()
 
     except UnicodeDecodeError:
-        # Legacy source files may use a non-UTF-8 encoding.
         try:
-            return Path(path_text).read_text(encoding="cp1252")
+            with open(
+                path_text,
+                "r",
+                encoding="cp1252",
+            ) as file:
+                return file.read()
+
         except (UnicodeDecodeError, OSError) as error:
             print(f"[FILE ERROR] {java_file} | {error}")
             return None
@@ -53,47 +68,21 @@ def read_java_file(java_file: Path):
 
 
 def discover_java_files(repo_path: Path):
-    """Discover production Java files across modern and legacy layouts."""
+    """Discover production Java files using shared source discovery."""
 
     repo_path = repo_path.resolve()
-    java_files = set()
 
-    excluded_dirs = EXCLUDED_DIRS | {
-        "test",
-        "tests",
-        "testFixtures",
-        "test-fixtures",
-        "testFramework",
-        "test-framework",
-        "integration-test",
-        "integration-tests",
-        "generated",
-        "generated-sources",
+    source_records = discover_source_files(
+        str(repo_path),
+        include_tests=False,
+    )
+
+    java_files = {
+        (repo_path / Path(record["file_path"])).resolve()
+        for record in source_records
+        if record["language"] == "java"
+        and record["source_type"] == "production_candidate"
     }
-
-    def is_excluded(path: Path) -> bool:
-        relative_parts = path.relative_to(repo_path).parts
-        return any(
-            part in excluded_dirs or part.startswith(".") for part in relative_parts
-        )
-
-    # Supported production source directory names.
-    source_root_names = {
-        "src/main/java",
-        "src/java",
-        "src",
-        "source",
-        "java",
-    }
-
-    for root_name in source_root_names:
-        for source_root in repo_path.rglob(root_name):
-            if not source_root.is_dir() or is_excluded(source_root):
-                continue
-
-            for java_file in source_root.rglob("*.java"):
-                if not is_excluded(java_file):
-                    java_files.add(java_file.resolve())
 
     return sorted(java_files)
 
@@ -108,12 +97,30 @@ def extract_package(content: str):
 
     match = JAVA_PACKAGE_PATTERN.search(content)
 
-    return match.group(1) if match else ""
+    return re.sub(r"\s+", "", match.group(1)) if match else ""
 
 
 def extract_imports(content: str):
-    """Extract non-static Java imports"""
-    return JAVA_IMPORT_PATTERN.findall(content)
+    """Extract normal and static Java imports."""
+
+    imports = []
+
+    for match in JAVA_IMPORT_PATTERN.finditer(content):
+        is_static = match.group(1) is not None
+        imported_name = match.group(2)
+
+        if is_static:
+            # Static wildcard: package.Class.*
+            if imported_name.endswith(".*"):
+                imported_name = imported_name[:-2]
+
+            # Static member: package.Class.MEMBER
+            else:
+                imported_name = imported_name.rsplit(".", 1)[0]
+
+        imports.append(imported_name)
+
+    return imports
 
 
 def extract_declared_types(content: str):
