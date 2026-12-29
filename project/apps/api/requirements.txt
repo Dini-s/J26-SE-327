@@ -1,2 +1,4 @@
 fastapi
 uvicorn[standard]
+neo4j>=6.4,<7
+python-dotenv>=1.2,<2
