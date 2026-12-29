@@ -1,9 +1,11 @@
 import os
 from typing import Any
-
+from dotenv import load_dotenv
 from neo4j import GraphDatabase
 from neo4j.exceptions import Neo4jError
 
+
+load_dotenv()
 
 NEO4J_URI = os.getenv(
     "NEO4J_URI",
