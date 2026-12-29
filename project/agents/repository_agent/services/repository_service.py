@@ -57,6 +57,25 @@ def list_repositories() -> list[RepositoryRegistrationResponse]:
         return [RepositoryRegistrationResponse(**item) for item in _read_registry()]
 
 
+def get_registered_repository(
+    repository_id: str,
+) -> RepositoryRegistrationResponse:
+    """Retrieve one registered repository by ID."""
+
+    with _registry_lock:
+        repositories = _read_registry()
+
+        repository = next(
+            (item for item in repositories if item["id"] == repository_id),
+            None,
+        )
+
+        if repository is None:
+            raise LookupError("Registered repository not found.")
+
+        return RepositoryRegistrationResponse(**repository)
+
+
 def register_repository(
     request: RepositoryCreateRequest,
 ) -> RepositoryRegistrationResponse:
