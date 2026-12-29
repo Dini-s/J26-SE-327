@@ -1,0 +1,2 @@
+repository,production_source_files,modules_identified,dependency_edges,import_references,unresolved_imports,unreadable_files
+R12_django,928,203,833,2291,1303,0

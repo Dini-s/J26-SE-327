@@ -1,0 +1,7 @@
+{
+    "evidence_records": 4172,
+    "repositories": 11,
+    "checked_records": 4172,
+    "missing_snapshot_records": 0,
+    "note": "Independent snapshot comparison. Candidate fan delta is diagnostic only. Original labeling thresholds and Boolean logic have not been assumed."
+}

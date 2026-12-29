@@ -1,0 +1,16 @@
+repository,source_module_id,target_module_id,import_count
+R14_mern_social,javascript::client,javascript::client/auth,1
+R14_mern_social,javascript::client,javascript::client/core,1
+R14_mern_social,javascript::client,javascript::client/user,1
+R14_mern_social,javascript::client/core,javascript::client/auth,2
+R14_mern_social,javascript::client/core,javascript::client/post,1
+R14_mern_social,javascript::client/core,javascript::client/user,1
+R14_mern_social,javascript::client/post,javascript::client/auth,4
+R14_mern_social,javascript::client/user,javascript::client/auth,4
+R14_mern_social,javascript::client/user,javascript::client/post,2
+R14_mern_social,javascript::server,javascript::(root),1
+R14_mern_social,javascript::server,javascript::client,1
+R14_mern_social,javascript::server,javascript::server/routes,1
+R14_mern_social,javascript::server/controllers,javascript::server/helpers,2
+R14_mern_social,javascript::server/controllers,javascript::server/models,3
+R14_mern_social,javascript::server/routes,javascript::server/controllers,3

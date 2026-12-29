@@ -1,0 +1,24 @@
+{
+  "repository": "R12_django",
+  "start_commit": "e95468ed97b1c250939da316218c39dad577ba32",
+  "end_commit": "56b3b1bf02099ec86c6a4ef7ed17dd674689cedd",
+  "git_range": "e95468ed97b1c250939da316218c39dad577ba32..56b3b1bf02099ec86c6a4ef7ed17dd674689cedd",
+  "non_merge_commit_count": 1067,
+  "history_file_change_records": 4298,
+  "mapped_history_records": 1009,
+  "unmapped_history_records": 3289,
+  "structural_module_count": 203,
+  "active_module_count": 88,
+  "zero_activity_module_count": 115,
+  "total_insertions": 12178,
+  "total_deletions": 5349,
+  "total_churn": 17527,
+  "mapping_policy": "current_production_snapshot_exact_path",
+  "limitations": [
+    "Historical file changes are mapped using current production source paths.",
+    "Deleted and renamed historical paths may remain unmapped.",
+    "Unmapped records are not automatically classified as production changes.",
+    "Evolution activity is not ground-truth architecture drift."
+  ],
+  "generated_at_utc": "2026-12-26T10:34:03.228864+00:00"
+}

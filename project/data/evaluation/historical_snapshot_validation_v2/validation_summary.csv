@@ -1,0 +1,8 @@
+check,checked_records,passed,failed,pass_rate_percent
+snapshots_available,4172,4172,0,100.0
+package_presence_match,4172,4172,0,100.0
+dependency_added_match,4172,4172,0,100.0
+dependency_removed_match,4172,4172,0,100.0
+total_coupling_delta_match,4172,4172,0,100.0
+instability_delta_match,4172,4172,0,100.0
+candidate_fan_delta_match,4172,4172,0,100.0

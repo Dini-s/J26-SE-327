@@ -1,0 +1,16 @@
+repository,package_path,activity_status,period_start,period_end,commit_count,contributor_count,files_changed,total_insertions,total_deletions,total_churn
+R01_spring_petclinic,org.springframework.samples.petclinic,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,29,15,4,271,74,345
+R01_spring_petclinic,org.springframework.samples.petclinic.config,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,8,4,3,163,163,326
+R01_spring_petclinic,org.springframework.samples.petclinic.genai,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,2,1,9,509,117,626
+R01_spring_petclinic,org.springframework.samples.petclinic.model,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,30,19,11,242,790,1032
+R01_spring_petclinic,org.springframework.samples.petclinic.owner,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,73,35,13,2198,1171,3369
+R01_spring_petclinic,org.springframework.samples.petclinic.repository,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,5,4,4,39,267,306
+R01_spring_petclinic,org.springframework.samples.petclinic.repository.jdbc,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,22,5,9,239,851,1090
+R01_spring_petclinic,org.springframework.samples.petclinic.repository.jpa,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,3,3,5,17,288,305
+R01_spring_petclinic,org.springframework.samples.petclinic.repository.springdatajpa,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,2,2,4,8,145,153
+R01_spring_petclinic,org.springframework.samples.petclinic.service,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,5,4,2,22,182,204
+R01_spring_petclinic,org.springframework.samples.petclinic.system,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,22,14,6,372,176,548
+R01_spring_petclinic,org.springframework.samples.petclinic.util,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,6,5,2,19,167,186
+R01_spring_petclinic,org.springframework.samples.petclinic.vet,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,27,18,6,510,195,705
+R01_spring_petclinic,org.springframework.samples.petclinic.visit,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,14,9,3,323,243,566
+R01_spring_petclinic,org.springframework.samples.petclinic.web,changes_detected_in_period,2015-01-01T00:00:00Z,2026-07-30T00:00:00Z,16,7,11,195,830,1025
