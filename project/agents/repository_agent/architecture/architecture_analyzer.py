@@ -243,6 +243,7 @@ def calculate_architecture_metrics(repo_name, repo_path):
     structural_package_names = set(packages)
     edges, excluded_edges = set(), set()
     blank_edges = self_edges = 0
+
     for row in dependency_rows:
         source = row.get("source_package", "").strip()
         target = row.get("target_package", "").strip()
@@ -260,7 +261,7 @@ def calculate_architecture_metrics(repo_name, repo_path):
             continue
         edges.add((source, target))
 
-        edge_evidence = collect_import_evidence(repo_path, structural_package_names)
+    edge_evidence = collect_import_evidence(repo_path, structural_package_names)
 
     graph = nx.DiGraph()
     graph.add_nodes_from(structural_package_names)
