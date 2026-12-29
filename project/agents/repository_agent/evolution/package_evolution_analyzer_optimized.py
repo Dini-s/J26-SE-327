@@ -41,6 +41,11 @@ def is_production_java(file_path: str) -> bool:
     if not normalized.lower().endswith(".java"):
         return False
 
+    # Java module descriptors declare modules, not packages. Exclude them
+    # from package-level evolution metrics to avoid false unresolved records.
+    if parts[-1] == "module-info.java":
+        return False
+
     excluded_dirs = {
         "test",
         "tests",
