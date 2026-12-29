@@ -3,6 +3,11 @@ import csv
 import re
 from pathlib import Path
 
+from agents.repository_agent.parsers.source_discovery import (
+    discover_source_files,
+    to_windows_long_path,
+)
+
 TEST_MODULE_DIRS = {
     "test",
     "tests",
@@ -189,67 +194,94 @@ def discover_java_source_roots(repo_path: Path):
     return sorted(source_roots)
 
 
-def analyze_discovered_structure(repo_path: Path, source_roots: list[Path]):
-    """Aggregate metrics by declared Java package across discovered roots."""
+def analyze_discovered_structure(
+    repo_path: Path,
+    source_roots: list[Path] | None = None,
+):
+    """
+    Aggregate Java structural metrics using the shared production
+    source discovery implementation.
+    """
+
     repo_path = repo_path.resolve()
+
+    if not repo_path.is_dir():
+        raise FileNotFoundError(f"Repository not found: {repo_path}")
+
+    source_records = discover_source_files(
+        str(repo_path),
+        include_tests=False,
+    )
+
     packages = {}
+
+    package_pattern = re.compile(
+        r"^\s*package\s+([\w$]+(?:\s*\.\s*[\w$]+)*)\s*;",
+        re.MULTILINE,
+    )
+
     processed_files = set()
+    unreadable_files = 0
 
-    package_pattern = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
+    for record in source_records:
+        if record["language"] != "java":
+            continue
 
-    for source_root in source_roots:
-        for java_file in source_root.rglob("*.java"):
-            try:
-                resolved_file = java_file.resolve()
-                relative_to_repo = java_file.relative_to(repo_path)
-            except (OSError, ValueError):
-                continue
+        if record["source_type"] != "production_candidate":
+            continue
 
-            if resolved_file in processed_files:
-                continue
+        if record["read_status"] not in {"readable", "empty"}:
+            unreadable_files += 1
+            continue
 
-            repo_parts = relative_to_repo.parts
+        relative_path = Path(record["file_path"])
+        java_file = repo_path / relative_path
 
-            if any(
-                part.startswith(".") or part.lower() in IGNORED_DIRS
-                for part in repo_parts
-            ):
-                continue
+        if relative_path in processed_files:
+            continue
 
-            # Apply the same test-module filter using the full repository path.
-            if any(part.lower() in TEST_MODULE_DIRS for part in repo_parts):
-                continue
+        try:
+            with open(
+                to_windows_long_path(java_file),
+                "r",
+                encoding="utf-8",
+                errors="replace",
+            ) as file:
+                content = file.read()
 
-            relative_to_root = java_file.relative_to(source_root)
-            root_parts = tuple(part.lower() for part in relative_to_root.parts)
+        except OSError as exc:
+            print(f"Skipping {java_file}: {exc}")
+            unreadable_files += 1
+            continue
 
-            # Prevent legacy src roots from recounting files under main/java.
-            if len(root_parts) >= 2 and root_parts[:2] == ("main", "java"):
-                continue
+        processed_files.add(relative_path)
 
-            try:
-                content = java_file.read_text(encoding="utf-8", errors="replace")
-            except OSError as exc:
-                print(f"Skipping {java_file}: {exc}")
-                continue
+        match = package_pattern.search(content)
 
-            processed_files.add(resolved_file)
-            match = package_pattern.search(content)
-            package_path = match.group(1) if match else "(default package)"
+        package_path = (
+            re.sub(r"\s+", "", match.group(1)) if match else "(default package)"
+        )
 
-            if package_path not in packages:
-                packages[package_path] = {
-                    "package_path": package_path,
-                    "java_files": 0,
-                    "lines_of_code": 0,
-                }
+        if package_path not in packages:
+            packages[package_path] = {
+                "package_path": package_path,
+                "java_files": 0,
+                "lines_of_code": 0,
+            }
 
-            packages[package_path]["java_files"] += 1
-            packages[package_path]["lines_of_code"] += content.count("\n") + (
-                1 if content else 0
-            )
+        packages[package_path]["java_files"] += 1
 
-    return list(packages.values())
+        packages[package_path]["lines_of_code"] += content.count("\n") + (
+            1 if content else 0
+        )
+
+    print(f"Production Java files processed: {len(processed_files)}")
+    print(f"Unreadable Java files: {unreadable_files}")
+
+    return sorted(
+        packages.values(),
+        key=lambda item: item["package_path"],
+    )
 
 
 if __name__ == "__main__":
