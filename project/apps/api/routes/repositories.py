@@ -20,6 +20,16 @@ from agents.repository_agent.services.repository_service import (
 from agents.repository_agent.services.analysis_service import (
     analyze_registered_repository,
 )
+
+from agents.repository_agent.services.uskg_graph_builder import (
+    create_analysis_run,
+    create_package_metric_snapshots,
+)
+
+from agents.repository_agent.services.historical_comparison_service import (
+    compare_package_snapshots,
+)
+
 from agents.repository_agent.services.evolution_service import (
     get_evolution_summary,
     get_file_evolution,
@@ -277,8 +287,23 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
                     "reason": str(exc),
                 }
 
+                # Persist analysis history in USKG.
+        uskg_result = create_analysis_run(repository_id, result)
+
+        snapshot_result = create_package_metric_snapshots(
+            repository_id=repository_id,
+            run_id=result["run_id"],
+            metric_rows=result["architecture_v2"]["metrics"],
+        )
+
+        result["uskg_persistence"] = {
+            "analysis_run": uskg_result,
+            "package_snapshots": snapshot_result,
+        }
+
         update_repository_status(repository_id, "Analysis Complete")
         analyzed_at = _write_analysis_cache(repository_id, result)
+
         result["cache"] = {
             "hit": False,
             "analyzed_at": analyzed_at,
@@ -312,6 +337,32 @@ def get_repository_package_recommendations(
             detail=str(exc),
         ) from exc
     except ValueError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/{repository_id}/compare")
+def compare_repository_analysis_runs(
+    repository_id: str,
+    previous_run_id: str,
+    current_run_id: str,
+):
+    try:
+        return compare_package_snapshots(
+            repository_id=repository_id,
+            previous_run_id=previous_run_id,
+            current_run_id=current_run_id,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    except RuntimeError as exc:
         raise HTTPException(
             status_code=500,
             detail=str(exc),
