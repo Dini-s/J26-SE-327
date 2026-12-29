@@ -1,0 +1,12 @@
+﻿repository,module_id,language,module_path,evolution_commit_count,evolution_contributor_count,evolution_files_changed,evolution_insertions,evolution_deletions,evolution_total_churn,evolution_activity_status
+R14_mern_social,javascript::(root),javascript,(root),0,0,0,0,0,0,zero_activity
+R14_mern_social,javascript::client,javascript,client,1,1,1,3,3,6,active
+R14_mern_social,javascript::client/auth,javascript,client/auth,2,1,2,3,3,6,active
+R14_mern_social,javascript::client/core,javascript,client/core,1,1,2,18,7,25,active
+R14_mern_social,javascript::client/post,javascript,client/post,2,1,2,2,3,5,active
+R14_mern_social,javascript::client/user,javascript,client/user,2,1,5,12,12,24,active
+R14_mern_social,javascript::server,javascript,server,1,1,1,1,1,2,active
+R14_mern_social,javascript::server/controllers,javascript,server/controllers,4,2,3,22,24,46,active
+R14_mern_social,javascript::server/helpers,javascript,server/helpers,0,0,0,0,0,0,zero_activity
+R14_mern_social,javascript::server/models,javascript,server/models,0,0,0,0,0,0,zero_activity
+R14_mern_social,javascript::server/routes,javascript,server/routes,0,0,0,0,0,0,zero_activity
