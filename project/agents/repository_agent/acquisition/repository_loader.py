@@ -36,6 +36,22 @@ def load_repository(repo_path: str) -> dict:
     }
 
 
+def get_commit_hash(repo_path: str) -> str:
+    """Return the current HEAD commit hash of a Git repository."""
+    path = Path(repo_path).resolve()
+
+    result = subprocess.run(
+        ["git", "-C", str(path), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+        shell=False,
+    )
+
+    return result.stdout.strip()
+
+
 def clone_repository(
     repository_url: str,
     repository_id: str,
@@ -91,6 +107,7 @@ def clone_repository(
             "file_count": information["file_count"],
             "status": "Cloned",
             "reused_existing": True,
+            "commit_hash": get_commit_hash(str(destination)),
         }
 
     try:
@@ -126,6 +143,7 @@ def clone_repository(
             "local_path": str(destination),
             "file_count": information["file_count"],
             "status": "Cloned",
+            "commit_hash": get_commit_hash(str(destination)),
         }
 
     except Exception:
