@@ -19,8 +19,12 @@ from shared.llm.client import LLMClient, parse_evidence_reply  # noqa: E402
 from shared.schemas.traceability import Artifact  # noqa: E402
 
 RESULTS = ROOT / "data" / "results"
-OUT = RESULTS / "evidence_quote_gemma.json"
-MODEL = "gemma2-8k"
+OUT = RESULTS / "evidence_quote_deepseek.json"
+import os  # noqa: E402
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(ROOT / ".env")
+MODEL = os.getenv("LLM_MODEL") or "deepseek-flash"  # the model .env is linked to
 
 base = json.loads((RESULTS / "llm_compare.json").read_text())["models"]["gemma2-8k:latest"]
 base_pc = json.loads((RESULTS / "llm_compare_petclinic.json").read_text())["models"]["gemma2-8k:latest"]
@@ -31,6 +35,7 @@ for ds in {d for d, *_ in pairs}:
 
 llm = LLMClient(model=MODEL, system_prompt=prompts.EVIDENCE_SYSTEM_PROMPT, response_mode="evidence", max_artifact_chars=6000)
 result = json.loads(OUT.read_text()) if OUT.exists() else {"model": MODEL, "rows": []}
+expert = LLMClient(model=MODEL, system_prompt=prompts.SYSTEM_PROMPT, user_prompt_template=prompts.USER_PROMPT_TEMPLATE, max_artifact_chars=6000)
 for i, (ds, s, t, y) in enumerate(pairs):
     if i < len(result["rows"]):
         continue
@@ -48,6 +53,8 @@ for i, (ds, s, t, y) in enumerate(pairs):
         quoted = str(data.get("evidence") or "")
         row.update(raw_coverage=str(data.get("coverage", "")), quote=quoted, linked=verdict["is_linked"],
                    confidence=verdict["confidence"], rejected_by_quote_check=verdict["reasoning"].startswith("Rejected"))
+        ex = expert.verify_link(src, tgt)  # same pair, expert prompt (no quote), same model
+        row.update(expert_linked=ex["is_linked"], expert_confidence=ex["confidence"])
     except Exception as exc:  # noqa: BLE001 - a failed answer counts as "not linked", as in the other runs
         row.update(error=f"{type(exc).__name__}: {str(exc)[:120]}", linked=None, confidence=None)
     row["seconds"] = round(time.time() - started, 1)

@@ -1,0 +1,58 @@
+{
+ "datasets": [
+  "cm1",
+  "etour",
+  "itrust"
+ ],
+ "results": {
+  "raw confidence @0.85": {
+   "kept": 69,
+   "precision": 0.797,
+   "recall": 0.556,
+   "brier": 0.335,
+   "ece": 0.321
+  },
+  "isotonic (confidence) @0.5": {
+   "kept": 69,
+   "precision": 0.797,
+   "recall": 0.556,
+   "brier": 0.213,
+   "ece": 0.096
+  },
+  "isotonic (confidence) @0.7": {
+   "kept": 69,
+   "precision": 0.797,
+   "recall": 0.556,
+   "brier": 0.213,
+   "ece": 0.096
+  },
+  "isotonic (confidence) @0.85": {
+   "kept": 0,
+   "precision": NaN,
+   "recall": 0.0,
+   "brier": 0.213,
+   "ece": 0.096
+  },
+  "logistic (all checks) @0.5": {
+   "kept": 158,
+   "precision": 0.513,
+   "recall": 0.818,
+   "brier": 0.411,
+   "ece": 0.387
+  },
+  "logistic (all checks) @0.7": {
+   "kept": 124,
+   "precision": 0.468,
+   "recall": 0.586,
+   "brier": 0.411,
+   "ece": 0.387
+  },
+  "logistic (all checks) @0.85": {
+   "kept": 118,
+   "precision": 0.466,
+   "recall": 0.556,
+   "brier": 0.411,
+   "ece": 0.387
+  }
+ }
+}

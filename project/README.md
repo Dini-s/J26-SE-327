@@ -43,6 +43,21 @@ python -m apps.api.server                    # API on port 8000
 cd apps/web && npm ci && npm run dev         # dashboard on http://127.0.0.1:5173/traceability
 ```
 
+### Redis
+
+```bash
+brew services start redis    # start
+redis-cli ping               # expect PONG
+brew services stop redis     # stop
+```
+
+### GitHub webhook
+
+1. Put `GITHUB_WEBHOOK_SECRET` in `.env` and start the API (receiver on port 8001).
+2. VS Code **Ports**: forward 8001, set visibility **Public**, copy the address.
+3. GitHub App: enable Webhook, URL `<address>/api/github/webhook`, same secret, event **Push**.
+4. Check **Recent Deliveries** shows `2xx`. Details: [docs/github_app_setup.md](docs/github_app_setup.md).
+
 Pick the repository in the sidebar. Useful commands (details in the agent README):
 
 ```bash

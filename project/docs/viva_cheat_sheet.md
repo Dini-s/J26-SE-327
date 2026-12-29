@@ -14,6 +14,10 @@ Pre-trained models-ஐ பயன்படுத்தினேன்; என் 
 
 ---
 
+
+## 0. Approval விதி (live code, viva-வில் இதையே சொல்லுங்கள்)
+`shared/schemas/link_policy.py`: confidence **≥ 0.85 → Approved**; 0.5 ≤ confidence < 0.85 → **Needs review**; 0.5-க்கு கீழ் அல்லது "linked இல்லை" → **Rejected**. பகுப்பாய்வில் "0.9" என்பது ஒரு *operating point* (அளவீட்டுக் கோடு) மட்டுமே; live approval விதி 0.85.
+
 ## 1. பிரச்சனை, ஏன் முக்கியம்
 
 - Requirement ↔ code இணைப்பு இல்லன்னா: எந்த code எந்த requirement-க்காக என்று தெரியாது; மாற்றம் செய்தா என்ன உடையும் என்று தெரியாது; audit/QA கடினம்.
@@ -114,7 +118,7 @@ Sidebar: repo switcher + service dots (Neo4j/Redis/LLM). Top bar: Refresh. C4 �
 1. **Decay lifecycle:** flag வரலாறு + தானா மீளல் + text-hash gate + hysteresis.
 2. **Meaning-change fingerprint:** LLM + rule கலப்பு; decay detection **76% → 96%**.
 3. **Evidence-grounded verification:** மேற்கோள் சரிபார்ப்பு; precision **58% → 82%** (PetClinic கை-சோதனை, 14/17).
-4. **Calibration + Needs-review band:** Llama-ன் "0.8" 36% தான் சரி; "0.9" 82% → மனிதன் பார்க்கும் band.
+4. **Calibration + Needs-review band:** Llama-ன் "0.8" 36% தான் சரி; "0.9" 82%. Live approval வெட்டுக்கோடு 0.85 (அதற்குக் கீழ் Needs review).
 5. **Operating modes:** precision–recall வளைவு, High-precision mode.
 6. **Write-ownership guard + C3 read-only integration.**
 7. **Decay-injection harness:** gold links, baseline filtering, intervals – decay-ஐ அளக்கும் முறை.
@@ -177,7 +181,7 @@ local (data வெளியே போகாது), இலவசம். Llama, Q
 LLM சரிபார்க்கும் முன்பே shortlist-ல உண்மையான file இல்ல (top-10: 42–53%). Fine-tuning, extra training pairs, learned ranker, reranker எல்லாம் முயற்சித்து அளந்தேன்; எதுவும் உதவல. Precision-ஐ முன்னுரிமையா வச்சேன்.
 
 **Q4. Precision எப்படி 92% ஆனது?**
-Confidence ≥0.9 மட்டும் எடுக்கும் "High-precision mode". விலை: recall 6.0%. இது operating-point தேர்வு, சூழலுக்கேற்ப மாற்றலாம்.
+Confidence ≥0.9 மட்டும் எடுக்கும் "High-precision mode" (அளவீட்டுக் கோடு; live approval 0.85). விலை: recall 6.0%. இது operating-point தேர்வு, சூழலுக்கேற்ப மாற்றலாம்.
 
 **Q5. Decay 96% நம்பலாமா?**
 46 ஊசி மாற்றங்கள், 95% CI 85.5–98.8%, false decay 0/22. வரம்பு: செயற்கை மாற்றங்கள், 11 gold links. Fingerprint "test-க்காக வடிவமைக்கப்பட்டது" என்ற விமர்சனம் வரலாம் – அதனால LLM-only baseline (76%)-ஐயும் காட்டுறேன்.

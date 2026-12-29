@@ -9,6 +9,7 @@ from typing import Any, Callable, Optional
 from openai import APIError
 
 from agents.traceability_agent.config import MAX_VERIFY_SECONDS
+from agents.traceability_agent import guards
 from agents.traceability_agent.focus import focus_code
 from agents.traceability_agent.preprocess import llm_text
 from agents.traceability_agent.retrieval import Candidate
@@ -81,6 +82,11 @@ class Verifier:
                 if not isinstance(is_linked, bool):
                     raise ValueError(f"is_linked must be a bool, got {is_linked!r}")
                 confidence = float(result["confidence"])
+                # checks that do not ask the LLM again: a link is capped to review, never rejected (see guards.py)
+                confidence, guard_reasons = guards.apply(is_linked, confidence, str(result.get("reasoning", "")),
+                                                         candidate.source.text, llm_text(candidate.target))
+                if guard_reasons:
+                    result = {**result, "reasoning": f"{result.get('reasoning', '')} [Needs review: {'; '.join(guard_reasons)}]"}
                 kept = is_linked and confidence >= self.pass_threshold
                 if run_logger:
                     run_logger.emit(
