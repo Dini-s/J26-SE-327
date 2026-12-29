@@ -1,0 +1,17 @@
+{
+    "dataset": "HRIM V2 Multimodal Feature Dataset",
+    "repositories": [
+        "R01_spring_petclinic",
+        "R12_django",
+        "R14_mern_social"
+    ],
+    "total_modules": 219,
+    "total_features": 800,
+    "semantic_dimensions": 768,
+    "semantic_available_modules": 214,
+    "semantic_unavailable_modules": 5,
+    "duplicate_module_keys": 0,
+    "missing_module_keys": 0,
+    "labels_included": false,
+    "semantic_missing_values_preserved": true
+}
