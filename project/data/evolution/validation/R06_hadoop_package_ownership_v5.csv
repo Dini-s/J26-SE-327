@@ -1,0 +1,5 @@
+﻿repository,package_path,exact_source_file_count,exact_source_files,verification_snapshot
+R06_hadoop,org.apache.hadoop.fs.azure.metrics,0,,HEAD (1c50c01f689)
+R06_hadoop,org.apache.hadoop.fs.azure.security,0,,HEAD (1c50c01f689)
+R06_hadoop,org.apache.hadoop.fs.s3a.impl.statistics,0,,HEAD (1c50c01f689)
+R06_hadoop,org.apache.hadoop.hdfs.server.datanode.web.dtp,0,,HEAD (1c50c01f689)

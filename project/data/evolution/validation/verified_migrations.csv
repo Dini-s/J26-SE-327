@@ -1,0 +1,2 @@
+"repository","migration_commit","migration_date","old_package","new_packages","migration_type","evidence_status","interface_module","implementation_module","historical_churn_transfer"
+"R06_hadoop","617af28e80774249b0a52006ca70a4bf0b14451b","2020-12-31","org.apache.hadoop.fs.s3a.impl.statistics","org.apache.hadoop.fs.s3a.statistics;org.apache.hadoop.fs.s3a.statistics.impl","one_to_many_package_migration","verified","java::org.apache.hadoop.fs.s3a.statistics","java::org.apache.hadoop.fs.s3a.statistics.impl","not_performed"
