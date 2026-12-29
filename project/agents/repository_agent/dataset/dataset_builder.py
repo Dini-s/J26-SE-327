@@ -163,6 +163,11 @@ def build_dataset():
 
     for architecture_file in architecture_files:
         repository_id = architecture_file.name.removesuffix("_architecture.csv")
+
+        # Include only named research benchmark repositories (R01–R14).
+        if not repository_id.startswith(tuple(f"R{i:02d}_" for i in range(1, 15))):
+            continue
+
         structural_file = STRUCTURAL_DIR / f"{repository_id}_structure.csv"
         dependency_file = DEPENDENCY_DIR / f"{repository_id}_dependencies.csv"
 
@@ -403,7 +408,7 @@ def build_dataset():
     )
 
     print("\n=== HRIM Dataset Summary ===")
-    print(f"Repositories discovered: {len(architecture_files)}")
+    print(f"Repositories included: {len(validation_rows)}")
     print(f"Validation entries: {len(validation_rows)}")
     print(f"Package samples created: {len(package_rows)}")
     print(f"Dependency edges exported: {len(dependency_rows)}")
