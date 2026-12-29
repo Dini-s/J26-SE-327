@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from apps.api.routes import repositories
+from apps.api.routes import repositories, neo4j
 
 app = FastAPI(
     title="ASPIRE Repository Intelligence API",
@@ -24,6 +24,12 @@ app.include_router(
     repositories.router,
     prefix="/api/repositories",
     tags=["Repositories"],
+)
+
+app.include_router(
+    neo4j.router,
+    prefix="/api/neo4j",
+    tags=["Neo4j"],
 )
 
 
