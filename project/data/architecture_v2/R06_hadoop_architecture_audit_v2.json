@@ -1,0 +1,11 @@
+{
+    "repository": "R06_hadoop",
+    "structural_modules": 842,
+    "dependency_rows": 8107,
+    "accepted_dependency_edges": 8107,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 32,
+    "modules_in_cycles": 557
+}

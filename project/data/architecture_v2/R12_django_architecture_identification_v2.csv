@@ -1,0 +1,4 @@
+repository,architecture,evidence_score,evidence_level,evidence,primary_architecture
+R12_django,mvc_mtv,0.75,high,"[""Django model classes found in 14 source files."", ""Django view functions/classes found in 49 source files."", ""Django framework with 163 production template files."", ""Django URL routing constructs found in 37 source files.""]",mvc_mtv
+R12_django,client_server,0.45,low,"[""Python web framework detected.""]",mvc_mtv
+R12_django,event_driven,0.45,low,"[""Publish/subscribe or event-handling source constructs found.""]",mvc_mtv

@@ -1,0 +1,2 @@
+repository,architecture,evidence_score,evidence_level,evidence,primary_architecture
+R14_mern_social,client_server,0.55,medium,"[""Separate client-side and server-side directories found."", ""React and Express frameworks detected.""]",client_server

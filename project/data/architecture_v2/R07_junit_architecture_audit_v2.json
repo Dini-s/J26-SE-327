@@ -1,0 +1,11 @@
+{
+    "repository": "R07_junit",
+    "structural_modules": 99,
+    "dependency_rows": 385,
+    "accepted_dependency_edges": 385,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 5,
+    "modules_in_cycles": 22
+}

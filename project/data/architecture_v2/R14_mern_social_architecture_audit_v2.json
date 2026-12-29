@@ -1,0 +1,11 @@
+{
+    "repository": "R14_mern_social",
+    "structural_modules": 11,
+    "dependency_rows": 15,
+    "accepted_dependency_edges": 15,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 0,
+    "modules_in_cycles": 0
+}
