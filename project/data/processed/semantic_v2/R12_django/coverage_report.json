@@ -1,0 +1,31 @@
+{
+    "repository": "R12_django",
+    "model_name": "microsoft/graphcodebert-base",
+    "embedding_dimension": 768,
+    "device": "cpu",
+    "production_files": 928,
+    "modules": 203,
+    "files_embedded": 779,
+    "modules_with_embeddings": 198,
+    "empty_files": 149,
+    "failed_files": 0,
+    "language_coverage": {
+        "javascript": {
+            "modules": 4,
+            "embedded_modules": 4,
+            "files": 21,
+            "embedded_files": 21,
+            "empty_files": 0,
+            "failed_files": 0
+        },
+        "python": {
+            "modules": 199,
+            "embedded_modules": 194,
+            "files": 907,
+            "embedded_files": 758,
+            "empty_files": 149,
+            "failed_files": 0
+        }
+    },
+    "elapsed_seconds": 4052.53
+}

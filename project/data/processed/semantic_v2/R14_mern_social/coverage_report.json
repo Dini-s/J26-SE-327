@@ -1,0 +1,23 @@
+{
+    "repository": "R14_mern_social",
+    "model_name": "microsoft/graphcodebert-base",
+    "embedding_dimension": 768,
+    "device": "cpu",
+    "production_files": 39,
+    "modules": 11,
+    "files_embedded": 39,
+    "modules_with_embeddings": 11,
+    "empty_files": 0,
+    "failed_files": 0,
+    "language_coverage": {
+        "javascript": {
+            "modules": 11,
+            "embedded_modules": 11,
+            "files": 39,
+            "embedded_files": 39,
+            "empty_files": 0,
+            "failed_files": 0
+        }
+    },
+    "elapsed_seconds": 41.85
+}
