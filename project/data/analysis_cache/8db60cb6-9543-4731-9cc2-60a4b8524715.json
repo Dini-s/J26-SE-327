@@ -1,8 +1,11 @@
 {
   "repository_id": "8db60cb6-9543-4731-9cc2-60a4b8524715",
-  "analyzed_at": "2026-10-23T05:16:11.238645+00:00",
+  "analyzed_at": "2026-12-29T11:04:24.108921+00:00",
   "result": {
     "repository_id": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+    "run_id": "46188c13-fab5-4788-99a6-053c3ea72bec",
+    "started_at": "2026-12-29T11:04:16.481608+00:00",
+    "completed_at": "2026-12-29T11:04:20.286306+00:00",
     "status": "Analysis Complete",
     "language": "Java",
     "technology": "Spring Boot",
@@ -16,7 +19,7 @@
       {
         "package_path": "org.springframework.samples.petclinic",
         "java_files": "3",
-        "lines_of_code": "93"
+        "lines_of_code": "94"
       },
       {
         "package_path": "org.springframework.samples.petclinic.model",
@@ -62,7 +65,7 @@
         "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
         "package_path": "org.springframework.samples.petclinic",
         "java_files": "3",
-        "lines_of_code": "93",
+        "lines_of_code": "94",
         "fan_in": "0",
         "fan_out": "2",
         "total_coupling": "2",
@@ -11560,6 +11563,248 @@
       }
     ],
     "file_evolution_count": 1269,
+    "architecture_v2": {
+      "structure": [
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic",
+          "source_file_count": "3",
+          "java_files": "3",
+          "python_files": "0",
+          "javascript_files": "0",
+          "typescript_files": "0",
+          "lines_of_code": "94",
+          "unreadable_files": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.model",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.model",
+          "source_file_count": "4",
+          "java_files": "4",
+          "python_files": "0",
+          "javascript_files": "0",
+          "typescript_files": "0",
+          "lines_of_code": "183",
+          "unreadable_files": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.owner",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.owner",
+          "source_file_count": "12",
+          "java_files": "12",
+          "python_files": "0",
+          "javascript_files": "0",
+          "typescript_files": "0",
+          "lines_of_code": "1142",
+          "unreadable_files": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.system",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.system",
+          "source_file_count": "5",
+          "java_files": "5",
+          "python_files": "0",
+          "javascript_files": "0",
+          "typescript_files": "0",
+          "lines_of_code": "201",
+          "unreadable_files": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.vet",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.vet",
+          "source_file_count": "6",
+          "java_files": "6",
+          "python_files": "0",
+          "javascript_files": "0",
+          "typescript_files": "0",
+          "lines_of_code": "310",
+          "unreadable_files": "0"
+        }
+      ],
+      "dependencies": [
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "source_module_id": "java::org.springframework.samples.petclinic",
+          "target_module_id": "java::org.springframework.samples.petclinic.model",
+          "import_count": "2"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "source_module_id": "java::org.springframework.samples.petclinic",
+          "target_module_id": "java::org.springframework.samples.petclinic.vet",
+          "import_count": "1"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "source_module_id": "java::org.springframework.samples.petclinic.owner",
+          "target_module_id": "java::org.springframework.samples.petclinic.model",
+          "import_count": "4"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "source_module_id": "java::org.springframework.samples.petclinic.vet",
+          "target_module_id": "java::org.springframework.samples.petclinic.model",
+          "import_count": "3"
+        }
+      ],
+      "dependency_audit": [
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "production_source_files": "30",
+          "modules_identified": "5",
+          "dependency_edges": "4",
+          "import_references": "10",
+          "unresolved_imports": "0",
+          "test_scope_excluded_imports": "0",
+          "resource_file_not_in_source_graph_imports": "0",
+          "generated_config_ignored_imports": "0",
+          "generated_source_excluded_imports": "0",
+          "source_file_not_in_module_graph_imports": "0",
+          "genuine_unresolved_candidate_imports": "0",
+          "unreadable_files": "0",
+          "java_internal_namespace": "org.springframework.samples.petclinic",
+          "java_import_statements": "185",
+          "java_internal_resolved_imports": "10",
+          "java_external_imports": "175",
+          "java_unresolved_internal_imports": "0",
+          "python_internal_resolved_imports": "0",
+          "python_external_imports": "0",
+          "python_unresolved_internal_imports": "0",
+          "python_parse_errors": "0",
+          "javascript_internal_resolved_imports": "0",
+          "javascript_external_imports": "0",
+          "javascript_unresolved_internal_imports": "0"
+        }
+      ],
+      "unresolved_imports": [],
+      "metrics": [
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic",
+          "source_file_count": "3",
+          "lines_of_code": "94",
+          "unreadable_files": "0",
+          "fan_in": "0",
+          "fan_out": "2",
+          "weighted_fan_in": "0",
+          "weighted_fan_out": "3",
+          "afferent_coupling": "0",
+          "efferent_coupling": "2",
+          "total_coupling": "2",
+          "instability": "1.0",
+          "dependency_graph_density": "0.2",
+          "in_cycle": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.model",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.model",
+          "source_file_count": "4",
+          "lines_of_code": "183",
+          "unreadable_files": "0",
+          "fan_in": "3",
+          "fan_out": "0",
+          "weighted_fan_in": "9",
+          "weighted_fan_out": "0",
+          "afferent_coupling": "3",
+          "efferent_coupling": "0",
+          "total_coupling": "3",
+          "instability": "0.0",
+          "dependency_graph_density": "0.2",
+          "in_cycle": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.owner",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.owner",
+          "source_file_count": "12",
+          "lines_of_code": "1142",
+          "unreadable_files": "0",
+          "fan_in": "0",
+          "fan_out": "1",
+          "weighted_fan_in": "0",
+          "weighted_fan_out": "4",
+          "afferent_coupling": "0",
+          "efferent_coupling": "1",
+          "total_coupling": "1",
+          "instability": "1.0",
+          "dependency_graph_density": "0.2",
+          "in_cycle": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.system",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.system",
+          "source_file_count": "5",
+          "lines_of_code": "201",
+          "unreadable_files": "0",
+          "fan_in": "0",
+          "fan_out": "0",
+          "weighted_fan_in": "0",
+          "weighted_fan_out": "0",
+          "afferent_coupling": "0",
+          "efferent_coupling": "0",
+          "total_coupling": "0",
+          "instability": "0.0",
+          "dependency_graph_density": "0.2",
+          "in_cycle": "0"
+        },
+        {
+          "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+          "module_id": "java::org.springframework.samples.petclinic.vet",
+          "language": "java",
+          "module_path": "org.springframework.samples.petclinic.vet",
+          "source_file_count": "6",
+          "lines_of_code": "310",
+          "unreadable_files": "0",
+          "fan_in": "1",
+          "fan_out": "1",
+          "weighted_fan_in": "1",
+          "weighted_fan_out": "3",
+          "afferent_coupling": "1",
+          "efferent_coupling": "1",
+          "total_coupling": "2",
+          "instability": "0.5",
+          "dependency_graph_density": "0.2",
+          "in_cycle": "0"
+        }
+      ],
+      "findings": [],
+      "audit": {
+        "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+        "structural_modules": 5,
+        "dependency_rows": 4,
+        "accepted_dependency_edges": 4,
+        "invalid_dependency_edges": 0,
+        "blank_dependency_rows": 0,
+        "self_dependency_rows": 0,
+        "circular_dependency_groups": 0,
+        "modules_in_cycles": 0
+      },
+      "summary": {
+        "structural_modules": 5,
+        "dependency_edges": 4,
+        "invalid_dependency_edges": 0,
+        "circular_dependency_groups": 0,
+        "modules_in_cycles": 0,
+        "architecture_findings": 0
+      }
+    },
     "proxy_predictions": [
       {
         "package_path": "org.springframework.samples.petclinic",
@@ -11690,6 +11935,16 @@
         }
       ],
       "caveat": "Predictions use a proxy target and are exploratory. Historical feature-to-label alignment has not been verified."
+    },
+    "uskg_persistence": {
+      "analysis_run": {
+        "run_id": "46188c13-fab5-4788-99a6-053c3ea72bec",
+        "status": "stored"
+      },
+      "package_snapshots": {
+        "snapshots": 5,
+        "unmatched_packages": 0
+      }
     }
   }
 }

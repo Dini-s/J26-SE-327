@@ -1,0 +1,11 @@
+{
+    "repository": "8db60cb6-9543-4731-9cc2-60a4b8524715",
+    "structural_modules": 5,
+    "dependency_rows": 4,
+    "accepted_dependency_edges": 4,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 0,
+    "modules_in_cycles": 0
+}
