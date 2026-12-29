@@ -7,6 +7,10 @@ import numpy as np
 import torch
 from transformers import AutoModel, AutoTokenizer
 
+from agents.repository_agent.parsers.source_discovery import (
+    discover_source_files,
+    to_windows_long_path,
+)
 
 MODEL_NAME = "microsoft/graphcodebert-base"
 MAX_LENGTH = 512
@@ -25,90 +29,21 @@ SKIP_DIRS = {
 
 
 def find_java_files(repository_path: Path, production_only: bool = False):
-    """Discover Java files using common and legacy source layouts."""
+    """Discover Java files using the shared repository discovery layer."""
 
-    files = []
+    discovered = discover_source_files(
+        repository_path=str(repository_path),
+        include_tests=not production_only,
+    )
 
-    skip_dirs = {part.lower() for part in SKIP_DIRS | {"test", "tests"}}
+    java_files = [
+        repository_path / item["file_path"]
+        for item in discovered
+        if item["language"] == "java"
+        and (not production_only or item["source_type"] == "production_candidate")
+    ]
 
-    excluded_source_parts = {
-        "test",
-        "tests",
-        "test-framework",
-        "test-fixtures",
-        "spatial-test-fixtures",
-        "target",
-        "build",
-        "generated",
-        "benchmark",
-        "benchmarks",
-        "jmh",
-    }
-
-    for path in repository_path.rglob("*.java"):
-        if not path.is_file():
-            continue
-
-        relative_parts = path.relative_to(repository_path).parts
-        lower_parts = tuple(part.lower() for part in relative_parts)
-        directory_parts = lower_parts[:-1]
-
-        if any(part in skip_dirs for part in directory_parts):
-            continue
-
-        if production_only:
-            is_standard_production = any(
-                lower_parts[i : i + 3] == ("src", "main", "java")
-                for i in range(len(lower_parts) - 2)
-            )
-
-            is_src_java = any(
-                lower_parts[i : i + 2] == ("src", "java")
-                for i in range(len(lower_parts) - 1)
-            )
-
-            is_legacy_src = (
-                len(lower_parts) >= 5
-                and lower_parts[0] == "src"
-                and lower_parts[1] not in {"main", "test", "tests"}
-                and lower_parts[2] == "src"
-            )
-
-            is_legacy_modules = (
-                len(lower_parts) >= 5
-                and lower_parts[0] == "modules"
-                and lower_parts[2] == "src"
-            )
-
-            is_supported_layout = (
-                is_standard_production
-                or is_src_java
-                or is_legacy_src
-                or is_legacy_modules
-            )
-
-            is_excluded_source = any(
-                part in excluded_source_parts
-                or part.startswith("test-")
-                or part.endswith("-test")
-                or part.endswith("-tests")
-                or part.endswith("-test-framework")
-                or part.endswith("-test-fixtures")
-                or ".test" in part
-                or part.startswith("benchmark-")
-                or part.endswith("-benchmark")
-                or part.endswith("-benchmarks")
-                or part.startswith("jmh-")
-                or part.endswith("-jmh")
-                for part in directory_parts
-            )
-
-            if not is_supported_layout or is_excluded_source:
-                continue
-
-        files.append(path)
-
-    return sorted(files)
+    return sorted(java_files, key=lambda path: str(path).lower())
 
 
 def mean_pool(last_hidden_state, attention_mask):
@@ -291,10 +226,13 @@ def main():
 
     for index, path in enumerate(java_files, start=1):
         try:
-            source = path.read_text(
+            with open(
+                to_windows_long_path(path),
+                "r",
                 encoding="utf-8",
                 errors="replace",
-            )
+            ) as source_file:
+                source = source_file.read()
 
             if not source.strip():
                 print(f"[{index}/{len(java_files)}] Empty file: {path.name}")
