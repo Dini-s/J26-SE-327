@@ -1,0 +1,23 @@
+{
+    "repository": "R13_pandas",
+    "model_name": "microsoft/graphcodebert-base",
+    "embedding_dimension": 768,
+    "device": "cpu",
+    "production_files": 303,
+    "modules": 52,
+    "files_embedded": 291,
+    "modules_with_embeddings": 51,
+    "empty_files": 12,
+    "failed_files": 0,
+    "language_coverage": {
+        "python": {
+            "modules": 52,
+            "embedded_modules": 51,
+            "files": 303,
+            "embedded_files": 291,
+            "empty_files": 12,
+            "failed_files": 0
+        }
+    },
+    "elapsed_seconds": 5895.76
+}
