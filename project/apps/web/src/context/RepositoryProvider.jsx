@@ -20,10 +20,10 @@ const RepositoryProvider = ({ children }) => {
     try {
       const list = await getRepositories();
       setRepositories(list);
+      // Keep the user's current selection when it still exists.
+      // Do not automatically select the first repository.
       setSelectedRepository((current) =>
-        current
-          ? list.find((r) => r.id === current.id) || current
-          : list[0] || null,
+        current ? list.find((r) => r.id === current.id) || null : null,
       );
       return list;
     } catch (error) {

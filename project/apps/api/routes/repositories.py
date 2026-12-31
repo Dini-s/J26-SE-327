@@ -1,3 +1,4 @@
+import csv
 import json
 import re
 from datetime import datetime, timezone
@@ -16,6 +17,7 @@ from agents.repository_agent.services.repository_service import (
     register_repository,
     clone_registered_repository,
     update_repository_status,
+    update_repository_analysis_metadata,
 )
 from agents.repository_agent.services.analysis_service import (
     analyze_registered_repository,
@@ -25,6 +27,7 @@ from agents.repository_agent.services.uskg_graph_builder import (
     create_analysis_run,
     create_package_metric_snapshots,
     create_hrim_prediction_nodes,
+    persist_class_structure,
 )
 
 from agents.repository_agent.services.historical_comparison_service import (
@@ -132,6 +135,24 @@ def _find_semantic_csv(repository: dict) -> Path | None:
     return None
 
 
+def _csv_has_data_rows(path: Path, required_columns: set[str] | None = None) -> bool:
+    """Return True only when a CSV has a header and at least one data row."""
+    if not path.is_file():
+        return False
+
+    try:
+        with path.open("r", newline="", encoding="utf-8-sig") as file:
+            reader = csv.DictReader(file)
+            headers = set(reader.fieldnames or [])
+            if not headers:
+                return False
+            if required_columns and not required_columns.issubset(headers):
+                return False
+            return next(reader, None) is not None
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return False
+
+
 @router.get("", response_model=list[RepositoryRegistrationResponse])
 def get_repositories():
     return list_repositories()
@@ -204,6 +225,33 @@ def get_repository_file_evolution(repository_id: str, limit: int = 500):
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@router.get("/{repository_id}/analysis/latest")
+def get_latest_repository_analysis(repository_id: str):
+    """Retrieve the latest saved analysis without running a new analysis."""
+
+    registered_repository = next(
+        (item for item in list_repositories() if item.id == repository_id),
+        None,
+    )
+
+    if registered_repository is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Registered repository not found.",
+        )
+
+    cached_result = _read_analysis_cache(repository_id)
+
+    if cached_result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No saved analysis found. Run an analysis first.",
+        )
+
+    cached_result["cache"]["source"] = "saved_analysis_cache"
+    return cached_result
+
+
 @router.post("/{repository_id}/analyze")
 def analyze_repository_endpoint(repository_id: str, force: bool = False):
     """Return cached analysis by default; use ?force=true to rerun analysis."""
@@ -225,7 +273,12 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
         if not force:
             cached_result = _read_analysis_cache(repository_id)
             if cached_result is not None:
-                update_repository_status(repository_id, "Analysis Complete")
+                # Backfill repository metadata from older cached analyses too.
+                update_repository_analysis_metadata(
+                    repository_id=repository_id,
+                    language=cached_result.get("language"),
+                    technology=cached_result.get("technology"),
+                )
                 return cached_result
 
         result = analyze_registered_repository(repository_id)
@@ -238,17 +291,55 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
             PROJECT_ROOT / "data" / "dependencies" / f"{repository_id}_dependencies.csv"
         )
 
-        # Existing structural baseline: preserved.
-        result["proxy_predictions"] = predict_package_proxy_scores(
-            repository_id=repository_id,
-            architecture_csv=architecture_csv,
-            repo_path=repository_path,
-        )
+        # Structural HRIM baseline.
+        # This trained model expects the legacy package-level architecture
+        # feature schema. V2 module-level metrics are not silently substituted.
+        structural_columns = {
+            "package_path",
+            "java_files",
+            "fan_in",
+            "fan_out",
+            "total_coupling",
+            "instability",
+        }
+
+        if _csv_has_data_rows(architecture_csv, structural_columns):
+            try:
+                structural_predictions = predict_package_proxy_scores(
+                    repository_id=repository_id,
+                    architecture_csv=architecture_csv,
+                    repo_path=repository_path,
+                )
+                result["proxy_predictions"] = structural_predictions
+                result["proxy_prediction_status"] = "completed"
+                result["proxy_prediction_reason"] = None
+            except (ValueError, FileNotFoundError, KeyError) as exc:
+                result["proxy_predictions"] = []
+                result["proxy_prediction_status"] = "unavailable"
+                result["proxy_prediction_reason"] = str(exc)
+        else:
+            result["proxy_predictions"] = []
+            result["proxy_prediction_status"] = "unavailable"
+            result["proxy_prediction_reason"] = (
+                "The structural baseline requires a non-empty legacy "
+                "package-level architecture CSV with the expected feature "
+                "columns. The current V2 architecture output is not assumed "
+                "to be schema-compatible."
+            )
 
         # Multimodal HRIM: run only when matching precomputed embeddings exist.
         semantic_csv = (
             _find_semantic_csv(registered_repository) if registered_repository else None
         )
+
+        multimodal_required_columns = {
+            "package_path",
+            "java_files",
+            "fan_in",
+            "fan_out",
+            "total_coupling",
+            "instability",
+        }
 
         if semantic_csv is None:
             result["multimodal_proxy_predictions"] = {
@@ -259,6 +350,22 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
                     "Generate and validate GraphCodeBERT embeddings for this "
                     "repository before using multimodal HRIM."
                 ),
+            }
+        elif not _csv_has_data_rows(architecture_csv, multimodal_required_columns):
+            result["multimodal_proxy_predictions"] = {
+                "status": "unavailable",
+                "model_type": "exploratory_multimodal_hrim",
+                "reason": (
+                    "A non-empty package-level architecture CSV with the "
+                    "expected structural columns is required. V2 metrics are "
+                    "not automatically compatible with this exploratory model."
+                ),
+            }
+        elif not _csv_has_data_rows(dependencies_csv):
+            result["multimodal_proxy_predictions"] = {
+                "status": "unavailable",
+                "model_type": "exploratory_multimodal_hrim",
+                "reason": "The required dependency CSV is missing or has no data rows.",
             }
         else:
             try:
@@ -281,15 +388,22 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
                         "verified."
                     ),
                 }
-            except (ValueError, FileNotFoundError) as exc:
+            except (ValueError, FileNotFoundError, KeyError) as exc:
                 result["multimodal_proxy_predictions"] = {
                     "status": "unavailable",
                     "model_type": "exploratory_multimodal_hrim",
                     "reason": str(exc),
                 }
 
-                # Persist analysis history in USKG.
+        # Persist analysis history in USKG.
         uskg_result = create_analysis_run(repository_id, result)
+
+        class_graph_result = persist_class_structure(
+            repository_id=repository_id,
+            run_id=result["run_id"],
+            class_structure=result.get("class_structure_analysis", {}),
+            class_dependencies=result.get("class_dependency_analysis", {}),
+        )
 
         snapshot_result = create_package_metric_snapshots(
             repository_id=repository_id,
@@ -332,11 +446,18 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
         result["uskg_persistence"] = {
             "analysis_run": uskg_result,
             "package_snapshots": snapshot_result,
+            "class_graph": class_graph_result,
             "structural_predictions": structural_prediction_result,
             "multimodal_predictions": multimodal_prediction_result,
         }
 
-        update_repository_status(repository_id, "Analysis Complete")
+        # Persist detected metadata on the Repository node so the list endpoint
+        # can return it without loading each repository's analysis cache.
+        update_repository_analysis_metadata(
+            repository_id=repository_id,
+            language=result.get("language"),
+            technology=result.get("technology"),
+        )
         analyzed_at = _write_analysis_cache(repository_id, result)
 
         result["cache"] = {

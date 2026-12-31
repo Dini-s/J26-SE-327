@@ -46,6 +46,26 @@ def create_uskg_constraints() -> None:
         FOR (p:HRIMPrediction)
         REQUIRE p.id IS UNIQUE
         """,
+        """
+        CREATE CONSTRAINT class_id_unique IF NOT EXISTS
+        FOR (c:Class)
+        REQUIRE c.id IS UNIQUE
+        """,
+        """
+        CREATE CONSTRAINT interface_id_unique IF NOT EXISTS
+        FOR (i:Interface)
+        REQUIRE i.id IS UNIQUE
+        """,
+        """
+        CREATE CONSTRAINT field_id_unique IF NOT EXISTS
+        FOR (f:Field)
+        REQUIRE f.id IS UNIQUE
+        """,
+        """
+        CREATE CONSTRAINT method_id_unique IF NOT EXISTS
+        FOR (m:Method)
+        REQUIRE m.id IS UNIQUE
+        """,
     ]
 
     driver = get_driver()
@@ -53,6 +73,179 @@ def create_uskg_constraints() -> None:
     with driver.session(database=NEO4J_DATABASE) as session:
         for query in constraints:
             session.run(query).consume()
+
+
+def create_repository_node(repository: dict[str, Any]) -> dict[str, str]:
+    """Create or update a repository node in the USKG."""
+
+    query = """
+    MERGE (r:Repository {id: $repository_id})
+
+    SET r.created_at = coalesce(r.created_at, datetime()),
+        r.name = $name,
+        r.url = $url,
+        r.provider = $provider,
+        r.branch = $branch,
+        r.status = $status,
+        r.updated_at = datetime()
+
+    RETURN r.id AS repository_id
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        result = session.run(
+            query,
+            repository_id=repository["id"],
+            name=repository["name"],
+            url=repository["url"],
+            provider=repository["provider"],
+            branch=repository["branch"],
+            status=repository.get("status", "Registered"),
+        ).single()
+
+    if result is None:
+        raise RuntimeError("Failed to persist repository in Neo4j.")
+
+    return {
+        "repository_id": result["repository_id"],
+        "status": "stored",
+    }
+
+
+def list_repository_nodes() -> list[dict[str, Any]]:
+    """Retrieve all registered repositories from Neo4j."""
+
+    query = """
+    MATCH (r:Repository)
+    OPTIONAL MATCH (r)-[:HAS_ANALYSIS]->(a:AnalysisRun)
+    WITH r, a
+    ORDER BY a.completed_at DESC
+    WITH r, collect(a)[0] AS latest_analysis
+    RETURN r.id AS id,
+           r.name AS name,
+           r.url AS url,
+           r.provider AS provider,
+           r.branch AS branch,
+           r.status AS status,
+           coalesce(r.language, latest_analysis.language) AS language,
+           coalesce(r.technology, latest_analysis.technology) AS technology,
+           r.created_at AS created_at
+    ORDER BY r.created_at DESC
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        records = session.run(query).data()
+
+    repositories = []
+
+    for record in records:
+        created_at = record.get("created_at")
+
+        repositories.append(
+            {
+                **record,
+                "created_at": (created_at.iso_format() if created_at else None),
+            }
+        )
+
+    return repositories
+
+
+def get_repository_node(repository_id: str) -> dict[str, Any] | None:
+    """Retrieve one repository from Neo4j."""
+
+    query = """
+    MATCH (r:Repository {id: $repository_id})
+    OPTIONAL MATCH (r)-[:HAS_ANALYSIS]->(a:AnalysisRun)
+    WITH r, a
+    ORDER BY a.completed_at DESC
+    WITH r, collect(a)[0] AS latest_analysis
+    RETURN r.id AS id,
+           r.name AS name,
+           r.url AS url,
+           r.provider AS provider,
+           r.branch AS branch,
+           r.status AS status,
+           coalesce(r.language, latest_analysis.language) AS language,
+           coalesce(r.technology, latest_analysis.technology) AS technology,
+           r.created_at AS created_at
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        record = session.run(
+            query,
+            repository_id=repository_id,
+        ).single()
+
+    if record is None:
+        return None
+
+    repository = dict(record)
+    created_at = repository.get("created_at")
+
+    repository["created_at"] = created_at.iso_format() if created_at else None
+
+    return repository
+
+
+def update_repository_node_status(
+    repository_id: str,
+    new_status: str,
+) -> bool:
+    """Update a repository's status in Neo4j."""
+
+    query = """
+    MATCH (r:Repository {id: $repository_id})
+    SET r.status = $new_status,
+        r.updated_at = datetime()
+    RETURN r.id AS repository_id
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        result = session.run(
+            query,
+            repository_id=repository_id,
+            new_status=new_status,
+        ).single()
+
+    return result is not None
+
+
+def update_repository_node_analysis_metadata(
+    repository_id: str,
+    language: str | None,
+    technology: str | None,
+) -> bool:
+    """Persist the latest detected language and technology on a Repository node."""
+
+    query = """
+    MATCH (r:Repository {id: $repository_id})
+    SET r.language = coalesce($language, r.language),
+        r.technology = coalesce($technology, r.technology),
+        r.status = 'Analysis Complete',
+        r.updated_at = datetime()
+    RETURN r.id AS repository_id
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        result = session.run(
+            query,
+            repository_id=repository_id,
+            language=language,
+            technology=technology,
+        ).single()
+
+    return result is not None
 
 
 def create_repository_and_packages(
@@ -375,6 +568,237 @@ def create_analysis_run(
         "run_id": result["run_id"],
         "status": "stored",
     }
+
+
+def persist_class_structure(
+    repository_id: str,
+    run_id: str,
+    class_structure: dict[str, Any],
+    class_dependencies: dict[str, Any],
+) -> dict[str, int]:
+    """Persist class-level structure and confirmed internal dependencies."""
+
+    driver = get_driver()
+
+    counts = {
+        "declarations": 0,
+        "fields": 0,
+        "methods": 0,
+        "dependencies": 0,
+    }
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        for file_data in class_structure.get("files", []):
+            file_path = file_data.get("file_path")
+
+            if not file_path:
+                continue
+
+            code_file_id = f"{repository_id}::{file_path}"
+
+            for declaration in file_data.get("declarations", []):
+                qualified_name = declaration.get("qualified_name")
+
+                if not qualified_name:
+                    continue
+
+                kind = declaration.get("kind", "").lower()
+
+                if kind not in {"class", "interface"}:
+                    continue
+
+                label = "Interface" if kind == "interface" else "Class"
+                declaration_id = f"{repository_id}::{qualified_name}"
+
+                declaration_query = f"""
+                MATCH (f:CodeFile {{id: $code_file_id}})
+                MATCH (a:AnalysisRun {{id: $run_id}})
+
+                MERGE (d:{label} {{id: $declaration_id}})
+
+                SET d.name = $name,
+                    d.qualified_name = $qualified_name,
+                    d.package = $package,
+                    d.language = $language,
+                    d.modifiers = $modifiers,
+                    d.annotations = $annotations,
+                    d.extends = $extends,
+                    d.implements = $implements,
+                    d.start_line = $start_line,
+                    d.end_line = $end_line
+
+                MERGE (f)-[:DECLARES]->(d)
+                MERGE (d)-[:OBSERVED_IN]->(a)
+
+                RETURN d.id AS id
+                """
+
+                result = session.run(
+                    declaration_query,
+                    code_file_id=code_file_id,
+                    run_id=run_id,
+                    declaration_id=declaration_id,
+                    name=declaration.get("name"),
+                    qualified_name=qualified_name,
+                    package=declaration.get("package"),
+                    language=file_data.get("language"),
+                    modifiers=declaration.get("modifiers", []),
+                    annotations=declaration.get("annotations", []),
+                    extends=declaration.get("extends", []),
+                    implements=declaration.get("implements", []),
+                    start_line=declaration.get("start_line"),
+                    end_line=declaration.get("end_line"),
+                ).single()
+
+                if result is None:
+                    continue
+
+                counts["declarations"] += 1
+
+                # Persist fields.
+                for field in declaration.get("fields", []):
+                    field_name = field.get("name")
+
+                    if not field_name:
+                        continue
+
+                    field_id = f"{declaration_id}::field::{field_name}"
+
+                    session.run(
+                        f"""
+                        MATCH (d:{label} {{id: $declaration_id}})
+                        MATCH (a:AnalysisRun {{id: $run_id}})
+
+                        MERGE (f:Field {{id: $field_id}})
+
+                        SET f.name = $name,
+                            f.type = $field_type,
+                            f.modifiers = $modifiers,
+                            f.annotations = $annotations,
+                            f.start_line = $start_line,
+                            f.end_line = $end_line
+
+                        MERGE (d)-[:HAS_FIELD]->(f)
+                        MERGE (f)-[:OBSERVED_IN]->(a)
+                        """,
+                        declaration_id=declaration_id,
+                        run_id=run_id,
+                        field_id=field_id,
+                        name=field_name,
+                        field_type=field.get("type"),
+                        modifiers=field.get("modifiers", []),
+                        annotations=field.get("annotations", []),
+                        start_line=field.get("start_line"),
+                        end_line=field.get("end_line"),
+                    )
+
+                    counts["fields"] += 1
+
+                # Persist methods and constructors.
+                members = [
+                    (method, "method") for method in declaration.get("methods", [])
+                ] + [
+                    (constructor, "constructor")
+                    for constructor in declaration.get("constructors", [])
+                ]
+
+                for method, member_kind in members:
+                    method_name = method.get("name")
+
+                    if not method_name:
+                        continue
+
+                    parameters = method.get("parameters", [])
+
+                    signature = (
+                        method_name
+                        + "("
+                        + ",".join(
+                            parameter.get("type", "unknown") for parameter in parameters
+                        )
+                        + ")"
+                    )
+
+                    method_id = f"{declaration_id}::method::{member_kind}::{signature}"
+
+                    session.run(
+                        f"""
+                        MATCH (d:{label} {{id: $declaration_id}})
+                        MATCH (a:AnalysisRun {{id: $run_id}})
+
+                        MERGE (m:Method {{id: $method_id}})
+
+                        SET m.name = $name,
+                            m.signature = $signature,
+                            m.kind = $member_kind,
+                            m.return_type = $return_type,
+                            m.parameters = $method_parameters,
+                            m.modifiers = $modifiers,
+                            m.annotations = $annotations,
+                            m.start_line = $start_line,
+                            m.end_line = $end_line
+
+                        MERGE (d)-[:HAS_METHOD]->(m)
+                        MERGE (m)-[:OBSERVED_IN]->(a)
+                        """,
+                        declaration_id=declaration_id,
+                        run_id=run_id,
+                        method_id=method_id,
+                        name=method_name,
+                        signature=signature,
+                        member_kind=member_kind,
+                        return_type=method.get("return_type"),
+                        method_parameters=json.dumps(parameters),
+                        modifiers=method.get("modifiers", []),
+                        annotations=method.get("annotations", []),
+                        start_line=method.get("start_line"),
+                        end_line=method.get("end_line"),
+                    )
+
+                    counts["methods"] += 1
+
+        # Persist only confirmed internal class-level dependencies.
+        for dependency in class_dependencies.get("dependencies", []):
+            if (
+                dependency.get("status") != "confirmed"
+                or dependency.get("dependency_scope") != "internal"
+            ):
+                continue
+
+            source = dependency.get("source")
+            target = dependency.get("target")
+
+            if not source or not target:
+                continue
+
+            result = session.run(
+                """
+                MATCH (source)
+                WHERE (source:Class OR source:Interface)
+                  AND source.id = $source_id
+
+                MATCH (target)
+                WHERE (target:Class OR target:Interface)
+                  AND target.id = $target_id
+
+                MERGE (source)-[r:DEPENDS_ON]->(target)
+
+                SET r.evidence = $evidence,
+                    r.evidence_count = $evidence_count,
+                    r.dependency_scope = 'internal'
+
+                RETURN source.id AS source_id
+                """,
+                source_id=f"{repository_id}::{source}",
+                target_id=f"{repository_id}::{target}",
+                evidence=json.dumps(dependency.get("evidence", [])),
+                evidence_count=len(dependency.get("evidence", [])),
+            ).single()
+
+            if result is not None:
+                counts["dependencies"] += 1
+
+    return counts
 
 
 def create_package_metric_snapshots(

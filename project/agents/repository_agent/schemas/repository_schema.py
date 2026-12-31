@@ -56,5 +56,9 @@ class RepositoryRegistrationResponse(BaseModel):
     url: str
     provider: RepositoryProvider
     branch: str
-    status: Literal["Registered", "Cloning", "Analyzing", "Analysis Complete", "Failed"]
+    status: Literal[
+        "Registered", "Cloning", "Cloned", "Analyzing", "Analysis Complete", "Failed"
+    ]
+    language: str | None = None
+    technology: str | None = None
     created_at: datetime

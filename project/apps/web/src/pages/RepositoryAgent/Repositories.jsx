@@ -11,12 +11,18 @@ import AddRepositoryPanel from "../../component/RepositoryIntelligent_Agent/Repo
 import {
   getRepositories,
   analyzeRepository,
+  getLatestAnalysis,
   registerRepository,
   cloneRepository,
 } from "../../services/repositoryApi";
 import { useRepository } from "../../context/RepositoryContext";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 4;
+
+const packageKey = (value) =>
+  String(value ?? "")
+    .trim()
+    .replaceAll("/", ".");
 
 const formatDate = (value) => {
   if (!value) return "Not Analyzed";
@@ -29,23 +35,36 @@ const formatDate = (value) => {
 
 const mapRepository = (repository) => ({
   ...repository,
-  // Preserve the backend UUID; never replace it with a numeric mock ID.
+
   id: repository.id,
+
+  language:
+    repository.language ??
+    repository.primary_language ??
+    repository.detected_language ??
+    "Not detected",
+
+  technology:
+    repository.technology ??
+    repository.framework ??
+    repository.detected_technology ??
+    "Not detected",
+
   lastAnalyzed:
     repository.status === "Analysis Complete"
       ? "Analysis Complete"
       : "Not Analyzed",
+
   time: "",
-  language: repository.language ?? "Unknown",
-  technology: repository.technology ?? "Unknown",
-  providerType: repository.provider.toLowerCase().replace(/\s+/g, ""),
+
+  providerType: (repository.provider ?? "").toLowerCase().replace(/\s+/g, ""),
 });
 
 const Repositories = () => {
   const [repositories, setRepositories] = useState([]);
   const [search, setSearch] = useState("");
   const [addPanelOpen, setAddPanelOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [analysisResults, setAnalysisResults] = useState(null);
@@ -54,6 +73,7 @@ const Repositories = () => {
 
   const {
     selectRepository,
+    setSelectedRepository,
     setAnalysisResults: setSharedAnalysisResults,
     setAnalyzing: setSharedAnalyzing,
     setAnalysisError: setSharedAnalysisError,
@@ -102,6 +122,7 @@ const Repositories = () => {
     Math.ceil(filteredRepositories.length / PAGE_SIZE),
   );
 
+  const currentPage = Math.min(requestedPage, totalPages);
   const paginatedRepositories = filteredRepositories.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
@@ -138,14 +159,27 @@ const Repositories = () => {
     });
   }, [repositories]);
 
-  const handleView = (repository) => {
+  const handleView = async (repository) => {
+    if (!repository.id || repository.status !== "Analysis Complete") return;
     setAnalysisRepository(repository);
+    setAnalysisResults(null);
+    setError("");
+
     selectRepository(repository);
     setSharedAnalyzing(true);
     setSharedAnalysisError("");
-    setAnalysisResults(null);
-    setError("");
-    selectRepository(repository);
+
+    try {
+      const result = await getLatestAnalysis(repository.id);
+
+      setAnalysisResults(result);
+      setSharedAnalysisResults(result);
+    } catch (err) {
+      setError(err.message || "Could not load saved analysis.");
+      setSharedAnalysisError(err.message || "Could not load saved analysis.");
+    } finally {
+      setSharedAnalyzing(false);
+    }
   };
 
   const handleAnalyze = async (repository) => {
@@ -158,6 +192,9 @@ const Repositories = () => {
 
     setAnalyzingId(repository.id);
     setError("");
+    selectRepository(repository);
+    setSharedAnalyzing(true);
+    setSharedAnalysisError("");
     setAnalysisRepository(repository);
     setAnalysisResults(null);
 
@@ -185,11 +222,25 @@ const Repositories = () => {
           item.id === repository.id
             ? {
                 ...item,
-                language: result.language ?? "Unknown",
-                technology: result.technology ?? "Unknown",
+                status: "Analysis Complete",
+                lastAnalyzed: "Analysis Complete",
+                language: result.language ?? item.language ?? "Not detected",
+                technology:
+                  result.technology ?? item.technology ?? "Not detected",
               }
             : item,
         ),
+      );
+      setSelectedRepository((current) =>
+        current?.id === repository.id
+          ? {
+              ...current,
+              status: "Analysis Complete",
+              language: result.language ?? current.language ?? "Not detected",
+              technology:
+                result.technology ?? current.technology ?? "Not detected",
+            }
+          : current,
       );
     } catch (err) {
       setError(err.message || "Repository analysis failed.");
@@ -218,13 +269,53 @@ const Repositories = () => {
         branch: form.branch || "main",
       });
 
-      setRepositories((previous) => [mapRepository(registered), ...previous]);
+      const newRepository = mapRepository(registered);
+      setRepositories((previous) => [newRepository, ...previous]);
+      selectRepository(newRepository);
       setCurrentPage(1);
       setAddPanelOpen(false);
     } catch (err) {
       setError(err.message || "Could not register repository.");
     }
   };
+
+  // Class-level repository intelligence
+  const legacyMetrics = useMemo(() => {
+    const rows = analysisResults?.architecture;
+    return new Map(
+      Array.isArray(rows)
+        ? rows.map((row) => [packageKey(row.package_path), row])
+        : [],
+    );
+  }, [analysisResults]);
+
+  const classStructure = analysisResults?.class_structure_analysis;
+
+  const classDeclarations = (classStructure?.files ?? []).flatMap(
+    (file) => file.declarations ?? [],
+  );
+
+  const classCount = classDeclarations.filter(
+    (item) => item.kind?.toLowerCase() === "class",
+  ).length;
+
+  const interfaceCount = classDeclarations.filter(
+    (item) => item.kind?.toLowerCase() === "interface",
+  ).length;
+
+  const fieldCount = classDeclarations.reduce(
+    (total, item) => total + (item.fields?.length ?? 0),
+    0,
+  );
+
+  const methodCount = classDeclarations.reduce(
+    (total, item) =>
+      total + (item.methods?.length ?? 0) + (item.constructors?.length ?? 0),
+    0,
+  );
+
+  const confirmedClassDependencies =
+    analysisResults?.class_dependency_analysis?.confirmed_dependencies ?? 0;
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4">
@@ -253,7 +344,13 @@ const Repositories = () => {
       </div>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <RepositoryFilters search={search} setSearch={setSearch} />
+        <RepositoryFilters
+          search={search}
+          setSearch={(value) => {
+            setSearch(value);
+            setCurrentPage(1);
+          }}
+        />
 
         {loading ? (
           <p className="p-6 text-sm text-slate-500">
@@ -267,34 +364,15 @@ const Repositories = () => {
           />
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
-          <p className="text-sm text-slate-500">
-            {filteredRepositories.length} repositories
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <span className="text-sm text-slate-600">
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={currentPage >= totalPages}
-              onClick={() =>
-                setCurrentPage((page) => Math.min(totalPages, page + 1))
-              }
-              className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-40"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        {!loading && (
+          <RepositoryPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={PAGE_SIZE}
+            totalItems={filteredRepositories.length}
+            onPageChange={setCurrentPage}
+          />
+        )}
 
         <div className="border-t border-slate-100 p-3">
           <button
@@ -377,6 +455,39 @@ const Repositories = () => {
                 ))}
               </div>
 
+              {/* Class-level repository intelligence */}
+              <section className="mb-6 rounded-xl border border-slate-200 p-4">
+                <div className="mb-4">
+                  <h3 className="font-semibold text-slate-900">
+                    Class-Level Repository Intelligence
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Structural information extracted from repository source
+                    code.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                  {[
+                    ["Classes", classCount],
+                    ["Interfaces", interfaceCount],
+                    ["Fields", fieldCount],
+                    ["Methods / Constructors", methodCount],
+                    ["Confirmed Dependencies", confirmedClassDependencies],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-lg border border-slate-100 bg-slate-50 p-3"
+                    >
+                      <p className="text-xs text-slate-500">{label}</p>
+                      <p className="mt-2 text-2xl font-semibold text-slate-900">
+                        {value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
               <h3 className="mb-2 font-semibold text-slate-900">
                 Package proxy predictions
               </h3>
@@ -397,37 +508,51 @@ const Repositories = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {(analysisResults.proxy_predictions ?? []).map(
-                      (prediction) => {
-                        const architecture = analysisResults.architecture?.find(
-                          (item) =>
-                            item.package_path === prediction.package_path,
-                        );
+                    {(analysisResults.structure ?? []).map((module) => {
+                      // Match architecture metrics using the backend's module_path.
+                      const architecture = (
+                        analysisResults.architecture ?? []
+                      ).find((item) => item.module_path === module.module_path);
 
-                        return (
-                          <tr
-                            key={prediction.package_path}
-                            className="border-t border-slate-100"
-                          >
-                            <td className="p-3 font-medium text-slate-800">
-                              {prediction.package_path}
-                            </td>
-                            <td className="p-3">
-                              {architecture?.java_files ?? "—"}
-                            </td>
-                            <td className="p-3">
-                              {architecture?.total_coupling ?? "—"}
-                            </td>
-                            <td className="p-3">
-                              {architecture?.instability ?? "—"}
-                            </td>
-                            <td className="p-3">
-                              {(prediction.proxy_probability * 100).toFixed(2)}%
-                            </td>
-                          </tr>
-                        );
-                      },
-                    )}
+                      // Match the model prediction using the same module path.
+                      const prediction = (
+                        analysisResults.proxy_predictions ?? []
+                      ).find(
+                        (item) => item.package_path === module.module_path,
+                      );
+
+                      const probability = Number(prediction?.proxy_probability);
+
+                      return (
+                        <tr
+                          key={module.module_id}
+                          className="border-t border-slate-100"
+                        >
+                          <td className="p-3 font-medium text-slate-800">
+                            {module.module_path}
+                          </td>
+
+                          {/* Java file count comes from structure */}
+                          <td className="p-3">{module.java_files ?? 0}</td>
+
+                          {/* Architecture metrics come from architecture */}
+                          <td className="p-3">
+                            {architecture?.total_coupling ?? "—"}
+                          </td>
+
+                          <td className="p-3">
+                            {architecture?.instability ?? "—"}
+                          </td>
+
+                          {/* Prediction comes from proxy_predictions */}
+                          <td className="p-3">
+                            {Number.isFinite(probability)
+                              ? `${(probability * 100).toFixed(2)}%`
+                              : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

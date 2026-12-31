@@ -1,5 +1,8 @@
 
-const API_BASE_URL = "http://127.0.0.1:8000/api/repositories";
+const API_BASE_URL = (
+    import.meta.env.VITE_API_BASE_URL ||
+    "http://127.0.0.1:8000/api"
+).replace(/\/$/, "") + "/repositories";
 
 async function request(url, options = {}) {
     const response = await fetch(url, {
@@ -19,6 +22,12 @@ async function request(url, options = {}) {
     }
 
     return data;
+}
+
+export function getLatestAnalysis(repositoryId) {
+    return request(
+        `${API_BASE_URL}/${encodeURIComponent(repositoryId)}/analysis/latest`
+    );
 }
 
 export function getRepositories() {

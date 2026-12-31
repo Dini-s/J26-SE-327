@@ -6,9 +6,7 @@ export const useRepository = () => {
   const context = useContext(RepositoryContext);
 
   if (!context) {
-    throw new Error(
-      "useRepository must be used inside RepositoryProvider"
-    );
+    throw new Error("useRepository must be used inside RepositoryProvider");
   }
 
   return context;
