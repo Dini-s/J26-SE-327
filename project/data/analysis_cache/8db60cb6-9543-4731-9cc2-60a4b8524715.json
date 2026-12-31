@@ -1,11 +1,11 @@
 {
   "repository_id": "8db60cb6-9543-4731-9cc2-60a4b8524715",
-  "analyzed_at": "2026-12-29T11:04:24.108921+00:00",
+  "analyzed_at": "2026-12-29T18:36:50.324990+00:00",
   "result": {
     "repository_id": "8db60cb6-9543-4731-9cc2-60a4b8524715",
-    "run_id": "46188c13-fab5-4788-99a6-053c3ea72bec",
-    "started_at": "2026-12-29T11:04:16.481608+00:00",
-    "completed_at": "2026-12-29T11:04:20.286306+00:00",
+    "run_id": "1be93861-b891-4e76-bbef-f52dbb8e6489",
+    "started_at": "2026-12-29T18:36:40.101174+00:00",
+    "completed_at": "2026-12-29T18:36:44.652074+00:00",
     "status": "Analysis Complete",
     "language": "Java",
     "technology": "Spring Boot",
@@ -11811,6 +11811,7 @@
         "proxy_probability": 0.4118,
         "predicted_proxy_label": 0,
         "target": "architecture_change_proxy_label",
+        "feature_dimensions": 8,
         "interpretation": "Exploratory architecture-change proxy prediction; not validated architecture-drift detection."
       },
       {
@@ -11818,6 +11819,7 @@
         "proxy_probability": 0.4159,
         "predicted_proxy_label": 0,
         "target": "architecture_change_proxy_label",
+        "feature_dimensions": 8,
         "interpretation": "Exploratory architecture-change proxy prediction; not validated architecture-drift detection."
       },
       {
@@ -11825,6 +11827,7 @@
         "proxy_probability": 0.4719,
         "predicted_proxy_label": 0,
         "target": "architecture_change_proxy_label",
+        "feature_dimensions": 8,
         "interpretation": "Exploratory architecture-change proxy prediction; not validated architecture-drift detection."
       },
       {
@@ -11832,6 +11835,7 @@
         "proxy_probability": 0.5691,
         "predicted_proxy_label": 1,
         "target": "architecture_change_proxy_label",
+        "feature_dimensions": 8,
         "interpretation": "Exploratory architecture-change proxy prediction; not validated architecture-drift detection."
       },
       {
@@ -11839,6 +11843,7 @@
         "proxy_probability": 0.4939,
         "predicted_proxy_label": 0,
         "target": "architecture_change_proxy_label",
+        "feature_dimensions": 8,
         "interpretation": "Exploratory architecture-change proxy prediction; not validated architecture-drift detection."
       }
     ],
@@ -11938,11 +11943,19 @@
     },
     "uskg_persistence": {
       "analysis_run": {
-        "run_id": "46188c13-fab5-4788-99a6-053c3ea72bec",
+        "run_id": "1be93861-b891-4e76-bbef-f52dbb8e6489",
         "status": "stored"
       },
       "package_snapshots": {
         "snapshots": 5,
+        "unmatched_packages": 0
+      },
+      "structural_predictions": {
+        "predictions": 5,
+        "unmatched_packages": 0
+      },
+      "multimodal_predictions": {
+        "predictions": 5,
         "unmatched_packages": 0
       }
     }

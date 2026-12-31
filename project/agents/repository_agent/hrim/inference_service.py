@@ -116,6 +116,7 @@ def predict_package_proxy_scores(
                 "proxy_probability": round(float(probability[positive_index]), 4),
                 "predicted_proxy_label": int(predicted_class),
                 "target": TARGET,
+                "feature_dimensions": len(FEATURES),
                 "interpretation": (
                     "Exploratory architecture-change proxy prediction; "
                     "not validated architecture-drift detection."

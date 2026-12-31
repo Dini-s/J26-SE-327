@@ -24,6 +24,7 @@ from agents.repository_agent.services.analysis_service import (
 from agents.repository_agent.services.uskg_graph_builder import (
     create_analysis_run,
     create_package_metric_snapshots,
+    create_hrim_prediction_nodes,
 )
 
 from agents.repository_agent.services.historical_comparison_service import (
@@ -296,9 +297,43 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
             metric_rows=result["architecture_v2"]["metrics"],
         )
 
+        # Persist structural HRIM predictions.
+        structural_prediction_result = create_hrim_prediction_nodes(
+            repository_id=repository_id,
+            run_id=result["run_id"],
+            predictions=result.get("proxy_predictions", []),
+            model_type="structural_baseline_hrim",
+        )
+
+        # Persist multimodal HRIM predictions when available.
+        multimodal_result = result.get("multimodal_proxy_predictions", {})
+
+        multimodal_prediction_result = {
+            "predictions": 0,
+            "unmatched_packages": 0,
+        }
+
+        if multimodal_result.get("status") == "exploratory":
+            multimodal_prediction_result = create_hrim_prediction_nodes(
+                repository_id=repository_id,
+                run_id=result["run_id"],
+                predictions=multimodal_result.get("predictions", []),
+                model_type=multimodal_result.get(
+                    "model_type",
+                    "exploratory_multimodal_hrim",
+                ),
+                feature_dimensions=multimodal_result.get("feature_dimensions"),
+                temporal_alignment_verified=multimodal_result.get(
+                    "temporal_alignment_verified",
+                    False,
+                ),
+            )
+
         result["uskg_persistence"] = {
             "analysis_run": uskg_result,
             "package_snapshots": snapshot_result,
+            "structural_predictions": structural_prediction_result,
+            "multimodal_predictions": multimodal_prediction_result,
         }
 
         update_repository_status(repository_id, "Analysis Complete")

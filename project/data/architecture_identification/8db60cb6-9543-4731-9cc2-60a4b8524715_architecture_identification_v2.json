@@ -1,0 +1,36 @@
+{
+    "architecture_styles": [
+        {
+            "name": "mvc_mtv",
+            "evidence_score": 0.65,
+            "evidence_level": "medium",
+            "evidence": [
+                "6 Java source files contain @Controller or @RestController.",
+                "6 Java source files contain @Entity.",
+                "Java controller and server-rendered template evidence supports MVC."
+            ]
+        }
+    ],
+    "primary_architecture": "mvc_mtv",
+    "graph_summary": {
+        "structural_module_count": 5,
+        "dependency_edge_count": 4
+    },
+    "manifest_summary": {
+        "frameworks": [
+            "spring-boot"
+        ],
+        "dependencies": [
+            "spring-boot"
+        ],
+        "build_tools": [
+            "gradle",
+            "maven"
+        ],
+        "compose_services": [
+            "mysql",
+            "postgres"
+        ]
+    },
+    "detection_note": "Rule-based static architecture identification. Scores are heuristic evidence strengths, not calibrated probabilities. Detected patterns require review against repository design documentation."
+}

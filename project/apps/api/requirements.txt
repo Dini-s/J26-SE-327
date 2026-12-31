@@ -2,3 +2,6 @@ fastapi
 uvicorn[standard]
 neo4j>=6.4,<7
 python-dotenv>=1.2,<2
+
+networkx==3.7
+scikit-learn==1.10.0

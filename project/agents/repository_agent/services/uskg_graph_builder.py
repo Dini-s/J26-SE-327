@@ -41,6 +41,11 @@ def create_uskg_constraints() -> None:
         FOR (s:PackageMetricSnapshot)
         REQUIRE s.id IS UNIQUE
         """,
+        """
+        CREATE CONSTRAINT hrim_prediction_id_unique IF NOT EXISTS
+        FOR (p:HRIMPrediction)
+        REQUIRE p.id IS UNIQUE
+        """,
     ]
 
     driver = get_driver()
@@ -453,4 +458,90 @@ def create_package_metric_snapshots(
     return {
         "snapshots": created_count,
         "unmatched_packages": len(snapshots) - created_count,
+    }
+
+
+def create_hrim_prediction_nodes(
+    repository_id: str,
+    run_id: str,
+    predictions: list[dict[str, Any]],
+    model_type: str,
+    feature_dimensions: int | None = None,
+    temporal_alignment_verified: bool = False,
+) -> dict[str, int]:
+    """Persist package-level HRIM proxy predictions in the USKG."""
+
+    prediction_rows = []
+
+    for prediction in predictions:
+        package_path = prediction["package_path"]
+        module_id = f"java::{package_path}"
+        package_id = f"{repository_id}::{module_id}"
+
+        prediction_id = f"{run_id}::{model_type}::{package_id}"
+
+        prediction_rows.append(
+            {
+                "id": prediction_id,
+                "package_id": package_id,
+                "repository_id": repository_id,
+                "run_id": run_id,
+                "package_path": package_path,
+                "proxy_probability": float(prediction["proxy_probability"]),
+                "predicted_proxy_label": int(prediction["predicted_proxy_label"]),
+                "target": prediction["target"],
+                "model_type": model_type,
+                "feature_dimensions": (
+                    prediction.get("feature_dimensions") or feature_dimensions
+                ),
+                "temporal_alignment_verified": (
+                    prediction.get("temporal_alignment_verified")
+                    if prediction.get("temporal_alignment_verified") is not None
+                    else temporal_alignment_verified
+                ),
+                "interpretation": prediction.get("interpretation", ""),
+            }
+        )
+
+    query = """
+    MATCH (a:AnalysisRun {id: $run_id})
+    UNWIND $predictions AS prediction
+
+    MATCH (p:Package {id: prediction.package_id})
+
+    MERGE (hp:HRIMPrediction {id: prediction.id})
+
+    SET hp.repository_id = prediction.repository_id,
+        hp.run_id = prediction.run_id,
+        hp.package_path = prediction.package_path,
+        hp.proxy_probability = prediction.proxy_probability,
+        hp.predicted_proxy_label = prediction.predicted_proxy_label,
+        hp.target = prediction.target,
+        hp.model_type = prediction.model_type,
+        hp.feature_dimensions = prediction.feature_dimensions,
+        hp.temporal_alignment_verified =
+            prediction.temporal_alignment_verified,
+        hp.interpretation = prediction.interpretation,
+        hp.created_at = datetime()
+
+    MERGE (a)-[:HAS_PREDICTION]->(hp)
+    MERGE (hp)-[:PREDICTS]->(p)
+
+    RETURN count(hp) AS prediction_count
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        result = session.run(
+            query,
+            run_id=run_id,
+            predictions=prediction_rows,
+        ).single()
+
+    stored_count = result["prediction_count"] if result else 0
+
+    return {
+        "predictions": stored_count,
+        "unmatched_packages": len(prediction_rows) - stored_count,
     }
