@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Boxes,
@@ -13,6 +13,10 @@ import { useNavigate } from "react-router-dom";
 
 import ContentHeader from "../../component/common/ContentHeader";
 import { useRepository } from "../../context/RepositoryContext";
+import {
+  getAnalysisHistory,
+  compareAnalysisRuns,
+} from "../../services/repositoryService";
 
 const formatNumber = (value) => {
   if (value === null || value === undefined || value === "") {
@@ -90,24 +94,154 @@ const EmptyMessage = ({ children }) => (
   </div>
 );
 
+const getModuleLabel = (value) => {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+
+  const text = String(value);
+  // Module IDs are language-prefixed, e.g. java::org.example.module.
+  return text.includes("::") ? text.split("::").slice(1).join("::") : text;
+};
+
 const EvolutionOverview = () => {
   const navigate = useNavigate();
 
   const { selectedRepository, analysisResults } = useRepository();
 
+  // Historical architecture comparison state.
+  const repositoryId = selectedRepository?.id;
+  const [analysisHistory, setAnalysisHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [previousRunId, setPreviousRunId] = useState("");
+  const [currentRunId, setCurrentRunId] = useState("");
+  const [comparison, setComparison] = useState(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadHistory = async () => {
+      if (!repositoryId) {
+        setAnalysisHistory([]);
+        setPreviousRunId("");
+        setCurrentRunId("");
+        setComparison(null);
+        setHistoryLoading(false);
+        setHistoryError("");
+        setComparisonError("");
+        return;
+      }
+
+      setHistoryLoading(true);
+      setHistoryError("");
+      setComparison(null);
+      setComparisonError("");
+
+      try {
+        const response = await getAnalysisHistory(repositoryId);
+        if (!active) return;
+
+        const runs = Array.isArray(response?.runs) ? response.runs : [];
+        const validRuns = runs.filter(
+          (run) => Number(run.package_snapshot_count) > 0,
+        );
+
+        setAnalysisHistory(runs);
+        setPreviousRunId(validRuns[1]?.run_id || "");
+        setCurrentRunId(validRuns[0]?.run_id || "");
+      } catch (error) {
+        if (!active) return;
+        setAnalysisHistory([]);
+        setHistoryError(error.message || "Could not load analysis history.");
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    };
+
+    loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [repositoryId]);
+
+  const comparableRuns = useMemo(
+    () =>
+      analysisHistory.filter((run) => Number(run.package_snapshot_count) > 0),
+    [analysisHistory],
+  );
+
+  const handleCompareRuns = async () => {
+    if (!repositoryId || !previousRunId || !currentRunId) {
+      setComparisonError("Select two analysis runs to compare.");
+      return;
+    }
+    if (previousRunId === currentRunId) {
+      setComparisonError("Select two different analysis runs.");
+      return;
+    }
+
+    setComparisonLoading(true);
+    setComparisonError("");
+    setComparison(null);
+    try {
+      const result = await compareAnalysisRuns(
+        repositoryId,
+        previousRunId,
+        currentRunId,
+      );
+      setComparison(result);
+    } catch (error) {
+      setComparisonError(error.message || "Historical comparison failed.");
+    } finally {
+      setComparisonLoading(false);
+    }
+  };
+
+  const refreshAnalysisHistory = async () => {
+    if (!repositoryId) return;
+    setHistoryLoading(true);
+    setHistoryError("");
+    setComparison(null);
+    try {
+      const response = await getAnalysisHistory(repositoryId);
+      const runs = Array.isArray(response?.runs) ? response.runs : [];
+      const validRuns = runs.filter(
+        (run) => Number(run.package_snapshot_count) > 0,
+      );
+      setAnalysisHistory(runs);
+      setPreviousRunId(validRuns[1]?.run_id || "");
+      setCurrentRunId(validRuns[0]?.run_id || "");
+    } catch (error) {
+      setHistoryError(error.message || "Could not refresh analysis history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   const hasAnalysis = Boolean(analysisResults);
 
+  // The API may expose these arrays at the top level or under architecture_v2.
+  // Prefer the top-level compatibility fields, then fall back to the canonical v2 fields.
   const structure = Array.isArray(analysisResults?.structure)
     ? analysisResults.structure
-    : [];
+    : Array.isArray(analysisResults?.architecture_v2?.structure)
+      ? analysisResults.architecture_v2.structure
+      : [];
 
   const dependencies = Array.isArray(analysisResults?.dependencies)
     ? analysisResults.dependencies
-    : [];
+    : Array.isArray(analysisResults?.architecture_v2?.dependencies)
+      ? analysisResults.architecture_v2.dependencies
+      : [];
 
   const architecture = Array.isArray(analysisResults?.architecture)
     ? analysisResults.architecture
-    : [];
+    : Array.isArray(analysisResults?.architecture_v2?.metrics)
+      ? analysisResults.architecture_v2.metrics
+      : [];
 
   // Repository-wide Git history metrics are separate from per-file metrics.
   const evolutionSummary = analysisResults?.evolution_summary || {};
@@ -123,7 +257,9 @@ const EvolutionOverview = () => {
 
   const findings = Array.isArray(analysisResults?.architecture_findings)
     ? analysisResults.architecture_findings
-    : [];
+    : Array.isArray(analysisResults?.architecture_v2?.findings)
+      ? analysisResults.architecture_v2.findings
+      : [];
 
   const predictions = Array.isArray(
     analysisResults?.multimodal_proxy_predictions?.predictions,
@@ -131,7 +267,8 @@ const EvolutionOverview = () => {
     ? analysisResults.multimodal_proxy_predictions.predictions
     : [];
 
-  const summary = analysisResults?.summary || {};
+  const summary =
+    analysisResults?.summary || analysisResults?.architecture_v2?.summary || {};
 
   const metrics = useMemo(() => {
     const scoredPredictions = predictions.filter((item) => {
@@ -220,6 +357,8 @@ const EvolutionOverview = () => {
     return architecture.map((item) => {
       const packageName = getField(
         item,
+        "module_path",
+        "package_path",
         "package",
         "package_name",
         "packageName",
@@ -230,6 +369,8 @@ const EvolutionOverview = () => {
       const prediction = predictions.find((candidate) => {
         const predictedPackage = getField(
           candidate,
+          "package_path",
+          "module_path",
           "package",
           "package_name",
           "packageName",
@@ -339,6 +480,346 @@ const EvolutionOverview = () => {
         </section>
       ) : (
         <>
+          {/* Historical architecture evolution */}
+          <Section
+            title="Historical Architecture Evolution"
+            description="Compare persisted package-level architecture metrics across two analysis runs. Only runs with package snapshots can be compared."
+            action={
+              <button
+                type="button"
+                onClick={refreshAnalysisHistory}
+                disabled={historyLoading || !repositoryId}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={14}
+                  className={historyLoading ? "animate-spin" : ""}
+                />
+                Refresh history
+              </button>
+            }
+          >
+            {historyLoading && (
+              <p className="py-4 text-sm text-slate-500">
+                Loading analysis history…
+              </p>
+            )}
+
+            {historyError && (
+              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                {historyError}
+              </div>
+            )}
+
+            {!historyLoading &&
+              !historyError &&
+              analysisHistory.length === 0 && (
+                <EmptyMessage>
+                  No historical analysis runs are available for this repository.
+                </EmptyMessage>
+              )}
+
+            {analysisHistory.length > 0 && (
+              <>
+                <div className="mb-5 overflow-x-auto">
+                  <table className="w-full min-w-[700px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="px-3 py-3 font-medium">Completed</th>
+                        <th className="px-3 py-3 font-medium">Status</th>
+                        <th className="px-3 py-3 font-medium">Language</th>
+                        <th className="px-3 py-3 font-medium">Technology</th>
+                        <th className="px-3 py-3 font-medium">
+                          Package snapshots
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analysisHistory.map((run) => {
+                        const snapshotCount =
+                          Number(run.package_snapshot_count) || 0;
+                        return (
+                          <tr
+                            key={run.run_id}
+                            className="border-b border-slate-100 last:border-0"
+                          >
+                            <td className="px-3 py-3 text-slate-700">
+                              {run.completed_at
+                                ? new Date(run.completed_at).toLocaleString()
+                                : "—"}
+                            </td>
+                            <td className="px-3 py-3 text-slate-600">
+                              {run.status || "Unknown"}
+                            </td>
+                            <td className="px-3 py-3 text-slate-600">
+                              {run.language || "—"}
+                            </td>
+                            <td className="px-3 py-3 text-slate-600">
+                              {run.technology || "—"}
+                            </td>
+                            <td className="px-3 py-3">
+                              <span
+                                className={
+                                  snapshotCount > 0
+                                    ? "font-medium text-emerald-700"
+                                    : "font-medium text-amber-700"
+                                }
+                              >
+                                {snapshotCount}
+                              </span>
+                              {snapshotCount === 0 && (
+                                <span className="ml-2 text-xs text-slate-400">
+                                  Not comparable
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <h3 className="text-sm font-semibold text-slate-800">
+                    Compare analysis runs
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Choose an earlier and a later analysis with persisted
+                    package snapshots.
+                  </p>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Previous analysis
+                      <select
+                        value={previousRunId}
+                        onChange={(event) => {
+                          setPreviousRunId(event.target.value);
+                          setComparison(null);
+                          setComparisonError("");
+                        }}
+                        disabled={
+                          comparableRuns.length < 2 || comparisonLoading
+                        }
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-700 disabled:opacity-60"
+                      >
+                        <option value="">Select previous run</option>
+                        {comparableRuns.map((run) => (
+                          <option key={run.run_id} value={run.run_id}>
+                            {run.completed_at
+                              ? new Date(run.completed_at).toLocaleString()
+                              : run.run_id}{" "}
+                            · {run.package_snapshot_count} packages
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block text-xs font-medium text-slate-600">
+                      Current analysis
+                      <select
+                        value={currentRunId}
+                        onChange={(event) => {
+                          setCurrentRunId(event.target.value);
+                          setComparison(null);
+                          setComparisonError("");
+                        }}
+                        disabled={
+                          comparableRuns.length < 2 || comparisonLoading
+                        }
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-700 disabled:opacity-60"
+                      >
+                        <option value="">Select current run</option>
+                        {comparableRuns.map((run) => (
+                          <option key={run.run_id} value={run.run_id}>
+                            {run.completed_at
+                              ? new Date(run.completed_at).toLocaleString()
+                              : run.run_id}{" "}
+                            · {run.package_snapshot_count} packages
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCompareRuns}
+                    disabled={
+                      comparisonLoading ||
+                      comparableRuns.length < 2 ||
+                      !previousRunId ||
+                      !currentRunId ||
+                      previousRunId === currentRunId
+                    }
+                    className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <GitBranch size={15} />
+                    {comparisonLoading ? "Comparing…" : "Compare architecture"}
+                  </button>
+
+                  {comparableRuns.length < 2 && (
+                    <p className="mt-2 text-xs text-amber-700">
+                      At least two analysis runs with package snapshots are
+                      required.
+                    </p>
+                  )}
+                  {comparisonError && (
+                    <p className="mt-3 text-sm text-rose-600">
+                      {comparisonError}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {comparison && (
+              <div className="mt-5 space-y-4">
+                <h3 className="text-sm font-semibold text-slate-800">
+                  Comparison results
+                </h3>
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                  {[
+                    [
+                      "Matched packages",
+                      comparison.summary?.matched_package_count,
+                    ],
+                    ["Added packages", comparison.summary?.added_package_count],
+                    [
+                      "Removed packages",
+                      comparison.summary?.removed_package_count,
+                    ],
+                    [
+                      "Changed packages",
+                      comparison.summary?.packages_with_metric_changes,
+                    ],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-lg border border-slate-200 p-3"
+                    >
+                      <p className="text-xs text-slate-500">{label}</p>
+                      <p className="mt-1 text-2xl font-bold text-slate-900">
+                        {formatNumber(value ?? 0)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {(comparison.added_package_ids?.length > 0 ||
+                  comparison.removed_package_ids?.length > 0) && (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-lg border border-emerald-200 p-3">
+                      <h4 className="text-xs font-semibold text-emerald-700">
+                        Added packages
+                      </h4>
+                      {comparison.added_package_ids?.length ? (
+                        comparison.added_package_ids.map((id) => (
+                          <p
+                            key={id}
+                            className="mt-2 break-all text-xs text-slate-700"
+                          >
+                            {id}
+                          </p>
+                        ))
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-500">None</p>
+                      )}
+                    </div>
+                    <div className="rounded-lg border border-rose-200 p-3">
+                      <h4 className="text-xs font-semibold text-rose-700">
+                        Removed packages
+                      </h4>
+                      {comparison.removed_package_ids?.length ? (
+                        comparison.removed_package_ids.map((id) => (
+                          <p
+                            key={id}
+                            className="mt-2 break-all text-xs text-slate-700"
+                          >
+                            {id}
+                          </p>
+                        ))
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-500">None</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[850px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="px-3 py-3 font-medium">Package</th>
+                        <th className="px-3 py-3 font-medium">Metric</th>
+                        <th className="px-3 py-3 font-medium">Previous</th>
+                        <th className="px-3 py-3 font-medium">Current</th>
+                        <th className="px-3 py-3 font-medium">Delta</th>
+                        <th className="px-3 py-3 font-medium">Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(comparison.package_comparisons || []).flatMap((pkg) =>
+                        Object.entries(pkg.metric_changes || {}).map(
+                          ([metric, values]) => (
+                            <tr
+                              key={`${pkg.package_id}-${metric}`}
+                              className="border-b border-slate-100 last:border-0"
+                            >
+                              <td className="max-w-[240px] break-all px-3 py-3 font-medium text-slate-800">
+                                {pkg.module_path || pkg.package_id}
+                              </td>
+                              <td className="px-3 py-3 capitalize text-slate-600">
+                                {metric.replaceAll("_", " ")}
+                              </td>
+                              <td className="px-3 py-3 text-slate-600">
+                                {formatNumber(values.previous)}
+                              </td>
+                              <td className="px-3 py-3 text-slate-600">
+                                {formatNumber(values.current)}
+                              </td>
+                              <td className="px-3 py-3 text-slate-600">
+                                {values.delta === null
+                                  ? "—"
+                                  : formatNumber(values.delta)}
+                              </td>
+                              <td className="px-3 py-3">
+                                <span
+                                  className={
+                                    values.changed
+                                      ? "rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700"
+                                      : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600"
+                                  }
+                                >
+                                  {values.changed ? "Changed" : "Unchanged"}
+                                </span>
+                              </td>
+                            </tr>
+                          ),
+                        ),
+                      )}
+                    </tbody>
+                  </table>
+                  {(comparison.package_comparisons || []).length === 0 && (
+                    <EmptyMessage>
+                      No matched package metrics were returned for this
+                      comparison.
+                    </EmptyMessage>
+                  )}
+                </div>
+
+                <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+                  <Info size={16} className="mt-0.5 shrink-0 text-blue-600" />
+                  <p className="text-xs leading-relaxed text-blue-800">
+                    {comparison.interpretation ||
+                      "Metric differences are structural change indicators and do not independently establish architecture drift or confirmed violations."}
+                  </p>
+                </div>
+              </div>
+            )}
+          </Section>
+
           {/* Summary cards */}
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
@@ -670,6 +1151,7 @@ const EvolutionOverview = () => {
                             .map((item) =>
                               getField(
                                 item,
+                                "source_module_id",
                                 "source_package",
                                 "sourcePackage",
                                 "source",
@@ -701,20 +1183,27 @@ const EvolutionOverview = () => {
                           className="border-b border-slate-100 last:border-0"
                         >
                           <td className="break-all px-3 py-3 text-slate-700">
-                            {getField(
-                              edge,
-                              "source_package",
-                              "sourcePackage",
-                              "source",
-                            ) || "—"}
+                            {getModuleLabel(
+                              getField(
+                                edge,
+                                "source_module_id",
+                                "source_module_id",
+                                "source_package",
+                                "sourcePackage",
+                                "source",
+                              ),
+                            )}
                           </td>
                           <td className="break-all px-3 py-3 text-slate-700">
-                            {getField(
-                              edge,
-                              "target_package",
-                              "targetPackage",
-                              "target",
-                            ) || "—"}
+                            {getModuleLabel(
+                              getField(
+                                edge,
+                                "target_module_id",
+                                "target_package",
+                                "targetPackage",
+                                "target",
+                              ),
+                            )}
                           </td>
                         </tr>
                       ))}

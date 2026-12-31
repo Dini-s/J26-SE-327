@@ -1,11 +1,11 @@
 {
   "repository_id": "8db60cb6-9543-4731-9cc2-60a4b8524715",
-  "analyzed_at": "2026-12-31T09:37:34.311470+00:00",
+  "analyzed_at": "2026-12-31T18:26:20.340830+00:00",
   "result": {
     "repository_id": "8db60cb6-9543-4731-9cc2-60a4b8524715",
-    "run_id": "4812013b-9ccb-481a-86fa-1e86e615fa9b",
-    "started_at": "2026-12-31T09:37:25.361314+00:00",
-    "completed_at": "2026-12-31T09:37:30.357088+00:00",
+    "run_id": "b837e1eb-c11e-4e2a-a7e6-b40f8e6a0440",
+    "started_at": "2026-12-31T18:25:28.077513+00:00",
+    "completed_at": "2026-12-31T18:25:36.899208+00:00",
     "status": "Analysis Complete",
     "language": "Java",
     "technology": "Spring Boot",
@@ -15950,6 +15950,42 @@
         "architecture_findings": 0
       }
     },
+    "architecture_identification": {
+      "architecture_styles": [
+        {
+          "name": "mvc_mtv",
+          "evidence_score": 0.65,
+          "evidence_level": "medium",
+          "evidence": [
+            "6 Java source files contain @Controller or @RestController.",
+            "6 Java source files contain @Entity.",
+            "Java controller and server-rendered template evidence supports MVC."
+          ]
+        }
+      ],
+      "primary_architecture": "mvc_mtv",
+      "graph_summary": {
+        "structural_module_count": 5,
+        "dependency_edge_count": 4
+      },
+      "manifest_summary": {
+        "frameworks": [
+          "spring-boot"
+        ],
+        "dependencies": [
+          "spring-boot"
+        ],
+        "build_tools": [
+          "gradle",
+          "maven"
+        ],
+        "compose_services": [
+          "mysql",
+          "postgres"
+        ]
+      },
+      "detection_note": "Rule-based static architecture identification. Scores are heuristic evidence strengths, not calibrated probabilities. Detected patterns require review against repository design documentation."
+    },
     "proxy_predictions": [
       {
         "package_path": "org.springframework.samples.petclinic",
@@ -16090,7 +16126,7 @@
     },
     "uskg_persistence": {
       "analysis_run": {
-        "run_id": "4812013b-9ccb-481a-86fa-1e86e615fa9b",
+        "run_id": "b837e1eb-c11e-4e2a-a7e6-b40f8e6a0440",
         "status": "stored"
       },
       "package_snapshots": {
@@ -16110,6 +16146,17 @@
       "multimodal_predictions": {
         "predictions": 5,
         "unmatched_packages": 0
+      },
+      "evolution": {
+        "evolution_summary": 1,
+        "file_evolution": 1269,
+        "unpersisted_file_evolution": 0
+      },
+      "architecture_identification": {
+        "styles": 1,
+        "evidence": 3,
+        "unmatched_styles": 0,
+        "unmatched_evidence": 0
       }
     }
   }

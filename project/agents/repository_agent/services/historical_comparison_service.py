@@ -23,6 +23,54 @@ COMPARISON_METRICS = [
 ]
 
 
+def get_repository_analysis_history(repository_id: str) -> dict[str, Any]:
+    """Return all saved analysis runs for a repository."""
+
+    if not repository_id or any(
+        char not in "0123456789abcdef-" for char in repository_id.lower()
+    ):
+        raise ValueError("Invalid repository ID.")
+
+    query = """
+    MATCH (r:Repository {id: $repository_id})
+        -[:HAS_ANALYSIS]->(a:AnalysisRun)
+
+    OPTIONAL MATCH (a)-[:HAS_PACKAGE_SNAPSHOT]->(s:PackageMetricSnapshot)
+
+    WITH
+        a,
+        count(DISTINCT s) AS package_snapshot_count
+
+    RETURN
+        a.id AS run_id,
+        a.status AS status,
+        toString(a.started_at) AS started_at,
+        toString(a.completed_at) AS completed_at,
+        a.language AS language,
+        a.technology AS technology,
+        a.summary AS summary,
+        package_snapshot_count
+
+    ORDER BY completed_at DESC
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        records = session.run(
+            query,
+            repository_id=repository_id,
+        )
+
+        runs = [dict(record) for record in records]
+
+    return {
+        "repository_id": repository_id,
+        "total_runs": len(runs),
+        "runs": runs,
+    }
+
+
 def compare_package_snapshots(
     repository_id: str,
     previous_run_id: str,

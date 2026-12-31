@@ -66,6 +66,16 @@ def create_uskg_constraints() -> None:
         FOR (m:Method)
         REQUIRE m.id IS UNIQUE
         """,
+        """
+        CREATE CONSTRAINT architecture_style_id_unique IF NOT EXISTS
+        FOR (s:ArchitectureStyle)
+        REQUIRE s.id IS UNIQUE
+        """,
+        """
+        CREATE CONSTRAINT architecture_evidence_id_unique IF NOT EXISTS
+        FOR (e:ArchitectureEvidence)
+        REQUIRE e.id IS UNIQUE
+        """,
     ]
 
     driver = get_driver()
@@ -968,4 +978,355 @@ def create_hrim_prediction_nodes(
     return {
         "predictions": stored_count,
         "unmatched_packages": len(prediction_rows) - stored_count,
+    }
+
+
+def persist_evolution_data(
+    repository_id: str,
+    run_id: str,
+    evolution_summary: dict[str, Any],
+    file_evolution: list[dict[str, Any]],
+) -> dict[str, int]:
+    """Persist repository and file-level Git evolution for one analysis run."""
+
+    def to_int(value):
+        if value in (None, ""):
+            return None
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    summary_row = {
+        "id": f"{run_id}::evolution-summary",
+        "repository_id": repository_id,
+        "run_id": run_id,
+        "repository": evolution_summary.get("repository"),
+        "commit_count": to_int(evolution_summary.get("commit_count")),
+        "contributor_count": to_int(evolution_summary.get("contributor_count")),
+        "files_changed": to_int(evolution_summary.get("files_changed")),
+        "total_insertions": to_int(evolution_summary.get("total_insertions")),
+        "total_deletions": to_int(evolution_summary.get("total_deletions")),
+        "total_churn": to_int(evolution_summary.get("total_churn")),
+    }
+
+    file_rows = []
+
+    for item in file_evolution:
+        file_path = item.get("file_path")
+
+        if not file_path:
+            continue
+
+        file_rows.append(
+            {
+                "id": f"{run_id}::{file_path}",
+                "repository_id": repository_id,
+                "run_id": run_id,
+                "file_path": file_path,
+                "change_records": to_int(item.get("change_records")),
+                "commit_count": to_int(item.get("commit_count")),
+                "total_insertions": to_int(item.get("total_insertions")),
+                "total_deletions": to_int(item.get("total_deletions")),
+                "total_churn": to_int(item.get("total_churn")),
+            }
+        )
+
+    driver = get_driver()
+
+    summary_query = """
+    MATCH (a:AnalysisRun {id: $run_id})
+
+    MERGE (e:EvolutionSummary {id: $summary.id})
+
+    SET e.repository_id = $summary.repository_id,
+        e.run_id = $summary.run_id,
+        e.repository = $summary.repository,
+        e.commit_count = $summary.commit_count,
+        e.contributor_count = $summary.contributor_count,
+        e.files_changed = $summary.files_changed,
+        e.total_insertions = $summary.total_insertions,
+        e.total_deletions = $summary.total_deletions,
+        e.total_churn = $summary.total_churn,
+        e.updated_at = datetime()
+
+    MERGE (a)-[:HAS_EVOLUTION_SUMMARY]->(e)
+
+    RETURN e.id AS id
+    """
+
+    files_query = """
+    MATCH (a:AnalysisRun {id: $run_id})
+    UNWIND $files AS item
+
+    MERGE (f:FileEvolution {id: item.id})
+
+    SET f.repository_id = item.repository_id,
+        f.run_id = item.run_id,
+        f.file_path = item.file_path,
+        f.change_records = item.change_records,
+        f.commit_count = item.commit_count,
+        f.total_insertions = item.total_insertions,
+        f.total_deletions = item.total_deletions,
+        f.total_churn = item.total_churn,
+        f.updated_at = datetime()
+
+    MERGE (a)-[:HAS_FILE_EVOLUTION]->(f)
+
+    RETURN count(f) AS stored_count
+    """
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        summary_result = session.run(
+            summary_query,
+            run_id=run_id,
+            summary=summary_row,
+        ).single()
+
+        if summary_result is None:
+            raise LookupError(
+                f"AnalysisRun {run_id} was not found. "
+                "Persist the AnalysisRun before its evolution data."
+            )
+
+        files_result = session.run(
+            files_query,
+            run_id=run_id,
+            files=file_rows,
+        ).single()
+
+    stored_files = files_result["stored_count"] if files_result else 0
+
+    return {
+        "evolution_summary": 1,
+        "file_evolution": stored_files,
+        "unpersisted_file_evolution": len(file_rows) - stored_files,
+    }
+
+
+def persist_architecture_identification(
+    repository_id: str,
+    run_id: str,
+    identification: dict[str, Any],
+) -> dict[str, int]:
+    """Persist architecture identification styles and their evidence in USKG.
+
+    Architecture styles are stored even when a style has no evidence list.
+    Each analysis run receives its own style/evidence nodes so historical
+    identification results remain available.
+    """
+
+    if not isinstance(identification, dict):
+        identification = {}
+
+    raw_styles = identification.get("architecture_styles") or []
+    primary_architecture = identification.get("primary_architecture", "undetermined")
+
+    style_rows: list[dict[str, Any]] = []
+    evidence_rows: list[dict[str, Any]] = []
+
+    for style in raw_styles:
+        if not isinstance(style, dict):
+            continue
+
+        style_name = str(style.get("name") or "").strip()
+        if not style_name:
+            continue
+
+        style_id = f"{run_id}::architecture::{style_name}"
+        raw_evidence = style.get("evidence") or []
+
+        if isinstance(raw_evidence, str):
+            raw_evidence = [raw_evidence]
+
+        clean_evidence = [
+            str(item).strip()
+            for item in raw_evidence
+            if item is not None and str(item).strip()
+        ]
+
+        try:
+            evidence_score = float(style.get("evidence_score", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            evidence_score = 0.0
+
+        style_rows.append(
+            {
+                "id": style_id,
+                "repository_id": repository_id,
+                "run_id": run_id,
+                "name": style_name,
+                "evidence_score": evidence_score,
+                "evidence_level": style.get("evidence_level"),
+                "is_primary": style_name == primary_architecture,
+            }
+        )
+
+        for index, description in enumerate(clean_evidence, start=1):
+            evidence_rows.append(
+                {
+                    "id": f"{style_id}::evidence::{index}",
+                    "style_id": style_id,
+                    "repository_id": repository_id,
+                    "run_id": run_id,
+                    "description": description,
+                }
+            )
+
+    driver = get_driver()
+
+    # Verify the AnalysisRun belongs to the requested repository, even when
+    # the identifier returned no architecture styles.
+    verify_query = """
+    MATCH (r:Repository {id: $repository_id})-[:HAS_ANALYSIS]->
+          (a:AnalysisRun {id: $run_id})
+    RETURN a.id AS run_id
+    """
+
+    styles_query = """
+    UNWIND $styles AS item
+
+    MATCH (r:Repository {id: item.repository_id})-[:HAS_ANALYSIS]->
+          (a:AnalysisRun {id: item.run_id})
+
+    MERGE (s:ArchitectureStyle {id: item.id})
+    SET s.repository_id = item.repository_id,
+        s.run_id = item.run_id,
+        s.name = item.name,
+        s.evidence_score = item.evidence_score,
+        s.evidence_level = item.evidence_level,
+        s.is_primary = item.is_primary,
+        s.updated_at = datetime()
+
+    MERGE (a)-[:IDENTIFIED_ARCHITECTURE]->(s)
+    MERGE (r)-[:HAS_ARCHITECTURE_STYLE]->(s)
+
+    RETURN count(s) AS stored_styles
+    """
+
+    evidence_query = """
+    UNWIND $evidence AS item
+
+    MATCH (s:ArchitectureStyle {id: item.style_id})
+    MATCH (a:AnalysisRun {id: item.run_id})
+
+    MERGE (e:ArchitectureEvidence {id: item.id})
+    SET e.repository_id = item.repository_id,
+        e.run_id = item.run_id,
+        e.description = item.description,
+        e.updated_at = datetime()
+
+    MERGE (s)-[:SUPPORTED_BY]->(e)
+    MERGE (e)-[:OBSERVED_IN]->(a)
+
+    RETURN count(e) AS stored_evidence
+    """
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        run_record = session.run(
+            verify_query,
+            repository_id=repository_id,
+            run_id=run_id,
+        ).single()
+
+        if run_record is None:
+            raise LookupError(
+                f"AnalysisRun {run_id} was not found for repository {repository_id}."
+            )
+
+        if style_rows:
+            style_record = session.run(
+                styles_query,
+                styles=style_rows,
+            ).single()
+            stored_styles = style_record["stored_styles"] if style_record else 0
+        else:
+            stored_styles = 0
+
+        if evidence_rows:
+            evidence_record = session.run(
+                evidence_query,
+                evidence=evidence_rows,
+            ).single()
+            stored_evidence = (
+                evidence_record["stored_evidence"] if evidence_record else 0
+            )
+        else:
+            stored_evidence = 0
+
+    return {
+        "styles": stored_styles,
+        "evidence": stored_evidence,
+        "unmatched_styles": len(style_rows) - stored_styles,
+        "unmatched_evidence": len(evidence_rows) - stored_evidence,
+    }
+
+
+def get_architecture_identification(
+    repository_id: str,
+) -> dict[str, Any]:
+    """Retrieve architecture identification and evidence from the latest USKG analysis."""
+
+    latest_run_query = """
+    MATCH (r:Repository {id: $repository_id})
+    OPTIONAL MATCH (r)-[:HAS_ANALYSIS]->(a:AnalysisRun)
+    WITH a
+    ORDER BY a.completed_at DESC
+    RETURN a.id AS run_id
+    LIMIT 1
+    """
+
+    styles_query = """
+    MATCH (a:AnalysisRun {id: $run_id})-[:IDENTIFIED_ARCHITECTURE]->
+          (s:ArchitectureStyle)
+    OPTIONAL MATCH (s)-[:SUPPORTED_BY]->(e:ArchitectureEvidence)
+    RETURN
+        s.name AS name,
+        s.evidence_score AS evidence_score,
+        s.evidence_level AS evidence_level,
+        s.is_primary AS is_primary,
+        collect(DISTINCT e.description) AS evidence
+    ORDER BY is_primary DESC, evidence_score DESC, name
+    """
+
+    driver = get_driver()
+
+    with driver.session(database=NEO4J_DATABASE) as session:
+        run_record = session.run(
+            latest_run_query,
+            repository_id=repository_id,
+        ).single()
+
+        if run_record is None or run_record["run_id"] is None:
+            raise LookupError("No analysis run was found for this repository in USKG.")
+
+        run_id = run_record["run_id"]
+        style_records = session.run(
+            styles_query,
+            run_id=run_id,
+        ).data()
+
+    architecture_styles = []
+    primary_architecture = "undetermined"
+
+    for record in style_records:
+        evidence = [item for item in (record.get("evidence") or []) if item is not None]
+        style = {
+            "name": record.get("name"),
+            "evidence_score": record.get("evidence_score"),
+            "evidence_level": record.get("evidence_level"),
+            "is_primary": bool(record.get("is_primary")),
+            "evidence": evidence,
+        }
+        architecture_styles.append(style)
+
+        if style["is_primary"]:
+            primary_architecture = style["name"]
+
+    return {
+        "repository_id": repository_id,
+        "analysis_run_id": run_id,
+        "primary_architecture": primary_architecture,
+        "architecture_styles": architecture_styles,
+        "status": "available" if architecture_styles else "undetermined",
     }

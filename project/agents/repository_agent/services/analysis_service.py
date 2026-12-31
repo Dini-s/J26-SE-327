@@ -25,7 +25,9 @@ REPOSITORY_ROOT = PROJECT_ROOT / "data" / "user_repositories"
 STRUCTURE_V2_MODULE = "agents.repository_agent.analysis.structure_analyzer_v2"
 DEPENDENCY_V2_MODULE = "agents.repository_agent.dependency.dependency_analyzer_v2"
 ARCHITECTURE_V2_MODULE = "agents.repository_agent.architecture.architecture_analyzer_v2"
-
+ARCHITECTURE_IDENTIFIER_V2_MODULE = (
+    "agents.repository_agent.architecture.architecture_identifier_v2"
+)
 # Git evolution analysis remains the existing implementation.
 EVOLUTION_SCRIPT = (
     PROJECT_ROOT / "agents" / "repository_agent" / "evolution" / "evolution_analyzer.py"
@@ -262,6 +264,12 @@ def analyze_registered_repository(repository_id: str) -> dict:
         / "architecture_v2"
         / f"{repository_id}_architecture_audit_v2.json"
     )
+    architecture_identification_file = (
+        PROJECT_ROOT
+        / "data"
+        / "architecture_v2"
+        / f"{repository_id}_architecture_identification_v2.json"
+    )
 
     # Existing Git evolution outputs.
     evolution_file = (
@@ -292,6 +300,17 @@ def analyze_registered_repository(repository_id: str) -> dict:
     architecture_rows = _read_csv(architecture_v2_metrics_file)
     architecture_findings_rows = _read_csv(architecture_v2_findings_file)
     architecture_v2_audit = _read_json(architecture_v2_audit_file)
+
+    # ---------------------------------------------------------
+    # 4. Architecture identification V2
+    # ---------------------------------------------------------
+    _run_script(
+        "-m",
+        ARCHITECTURE_IDENTIFIER_V2_MODULE,
+        str(repo_path),
+    )
+
+    architecture_identification = _read_json(architecture_identification_file)
 
     # ---------------------------------------------------------
     # 4. Git evolution analysis
@@ -385,4 +404,5 @@ def analyze_registered_repository(repository_id: str) -> dict:
             "audit": architecture_v2_audit,
             "summary": architecture_v2_summary,
         },
+        "architecture_identification": architecture_identification,
     }

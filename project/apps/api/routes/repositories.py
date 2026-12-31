@@ -28,10 +28,14 @@ from agents.repository_agent.services.uskg_graph_builder import (
     create_package_metric_snapshots,
     create_hrim_prediction_nodes,
     persist_class_structure,
+    persist_evolution_data,
+    persist_architecture_identification,
+    get_architecture_identification,
 )
 
 from agents.repository_agent.services.historical_comparison_service import (
     compare_package_snapshots,
+    get_repository_analysis_history,
 )
 
 from agents.repository_agent.services.evolution_service import (
@@ -225,6 +229,29 @@ def get_repository_file_evolution(repository_id: str, limit: int = 500):
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@router.get("/{repository_id}/architecture-identification")
+def get_repository_architecture_identification(repository_id: str):
+    """Retrieve architecture styles and supporting evidence from the latest USKG run."""
+
+    registered_repository = next(
+        (item for item in list_repositories() if item.id == repository_id),
+        None,
+    )
+
+    if registered_repository is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Registered repository not found.",
+        )
+
+    try:
+        return get_architecture_identification(repository_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @router.get("/{repository_id}/analysis/latest")
 def get_latest_repository_analysis(repository_id: str):
     """Retrieve the latest saved analysis without running a new analysis."""
@@ -398,6 +425,20 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
         # Persist analysis history in USKG.
         uskg_result = create_analysis_run(repository_id, result)
 
+        # Persist detected architecture styles and their supporting evidence.
+        architecture_identification_result = persist_architecture_identification(
+            repository_id=repository_id,
+            run_id=result["run_id"],
+            identification=result.get("architecture_identification", {}),
+        )
+
+        evolution_persistence_result = persist_evolution_data(
+            repository_id=repository_id,
+            run_id=result["run_id"],
+            evolution_summary=result.get("evolution_summary", {}),
+            file_evolution=result.get("file_evolution", []),
+        )
+
         class_graph_result = persist_class_structure(
             repository_id=repository_id,
             run_id=result["run_id"],
@@ -449,6 +490,8 @@ def analyze_repository_endpoint(repository_id: str, force: bool = False):
             "class_graph": class_graph_result,
             "structural_predictions": structural_prediction_result,
             "multimodal_predictions": multimodal_prediction_result,
+            "evolution": evolution_persistence_result,
+            "architecture_identification": architecture_identification_result,
         }
 
         # Persist detected metadata on the Repository node so the list endpoint
@@ -497,6 +540,24 @@ def get_repository_package_recommendations(
             status_code=500,
             detail=str(exc),
         ) from exc
+
+
+@router.get("/{repository_id}/analysis/history")
+def get_repository_analysis_history_endpoint(repository_id: str):
+    try:
+        if not any(item.id == repository_id for item in list_repositories()):
+            raise HTTPException(
+                status_code=404,
+                detail="Registered repository not found.",
+            )
+
+        return get_repository_analysis_history(repository_id)
+
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.get("/{repository_id}/compare")
