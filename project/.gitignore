@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-c2/
 node_modules/
 .ipynb_checkpoints/
 .DS_Store

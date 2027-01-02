@@ -71,10 +71,19 @@ python -m pytest -q                                                             
 ### With Component 2 (Repository Intelligence)
 
 The dashboard holds both components. Both APIs default to port 8000, so C2 runs on 8002 and the dev server sends
-`/api/repositories` and `/api/neo4j` there (`C2_API` overrides it). C2 needs Python 3.10 or newer.
+`/api/repositories` and `/api/neo4j` there (`C2_API` overrides it). C2 needs Python 3.10 or newer, so it has its
+own environment (`.venv-c2`, Python 3.12). Neo4j must be running.
 
 ```bash
-uvicorn apps.api.main:app --port 8002
+/opt/homebrew/bin/python3.12 -m venv .venv-c2
+```
+
+```bash
+.venv-c2/bin/pip install -r apps/api/requirements.txt
+```
+
+```bash
+.venv-c2/bin/uvicorn apps.api.main:app --port 8002
 ```
 
 C4 reads what C2 writes, read only: each `Repository` is a project (key: its id) and each `CodeFile` under it
