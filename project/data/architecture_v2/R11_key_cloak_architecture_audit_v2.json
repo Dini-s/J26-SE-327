@@ -1,0 +1,11 @@
+{
+    "repository": "R11_key_cloak",
+    "structural_modules": 789,
+    "dependency_rows": 6909,
+    "accepted_dependency_edges": 6909,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 26,
+    "modules_in_cycles": 533
+}

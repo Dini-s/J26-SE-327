@@ -1,0 +1,11 @@
+{
+    "repository": "R08_apache_maven",
+    "structural_modules": 232,
+    "dependency_rows": 1106,
+    "accepted_dependency_edges": 1106,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 7,
+    "modules_in_cycles": 85
+}

@@ -1,0 +1,11 @@
+{
+    "repository": "R10_teammates",
+    "structural_modules": 209,
+    "dependency_rows": 943,
+    "accepted_dependency_edges": 943,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 2,
+    "modules_in_cycles": 149
+}

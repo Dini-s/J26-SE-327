@@ -1,0 +1,2 @@
+repository,architecture,evidence_score,evidence_level,evidence,primary_architecture
+R01_spring_petclinic,mvc_mtv,0.65,medium,"[""6 Java source files contain @Controller or @RestController."", ""6 Java source files contain @Entity."", ""Java controller and server-rendered template evidence supports MVC.""]",mvc_mtv

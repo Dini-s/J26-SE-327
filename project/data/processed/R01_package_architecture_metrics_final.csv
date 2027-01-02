@@ -1,0 +1,6 @@
+"Repository","Package","FanIn","FanOut","TotalCoupling","Instability","CrossPackageEdgeCount","DistinctTargetPackageCount","DistinctSourcePackageCount","SamePackageDependencies"
+"R01_spring_petclinic","org.springframework.samples.petclinic","0","3","3","1","3","2","0","0"
+"R01_spring_petclinic","org.springframework.samples.petclinic.model","9","0","9","0","9","0","3","2"
+"R01_spring_petclinic","org.springframework.samples.petclinic.owner","0","4","4","1","4","1","0","22"
+"R01_spring_petclinic","org.springframework.samples.petclinic.system","0","0","0","0","0","0","0","0"
+"R01_spring_petclinic","org.springframework.samples.petclinic.vet","1","3","4","0.75","4","1","1","6"

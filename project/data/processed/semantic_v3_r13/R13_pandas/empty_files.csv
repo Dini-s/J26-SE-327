@@ -1,0 +1,13 @@
+﻿file_path,module_id
+pandas/_libs/window/__init__.py,python::pandas._libs.window
+pandas/core/__init__.py,python::pandas.core
+pandas/core/_numba/__init__.py,python::pandas.core._numba
+pandas/core/computation/__init__.py,python::pandas.core.computation
+pandas/core/dtypes/__init__.py,python::pandas.core.dtypes
+pandas/core/indexes/__init__.py,python::pandas.core.indexes
+pandas/core/interchange/__init__.py,python::pandas.core.interchange
+pandas/core/methods/__init__.py,python::pandas.core.methods
+pandas/core/reshape/__init__.py,python::pandas.core.reshape
+pandas/core/sparse/__init__.py,python::pandas.core.sparse
+pandas/core/tools/__init__.py,python::pandas.core.tools
+pandas/core/util/__init__.py,python::pandas.core.util

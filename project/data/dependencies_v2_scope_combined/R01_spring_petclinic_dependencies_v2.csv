@@ -1,0 +1,5 @@
+repository,source_module_id,target_module_id,import_count
+R01_spring_petclinic,java::org.springframework.samples.petclinic,java::org.springframework.samples.petclinic.model,1
+R01_spring_petclinic,java::org.springframework.samples.petclinic,java::org.springframework.samples.petclinic.vet,1
+R01_spring_petclinic,java::org.springframework.samples.petclinic.owner,java::org.springframework.samples.petclinic.model,4
+R01_spring_petclinic,java::org.springframework.samples.petclinic.vet,java::org.springframework.samples.petclinic.model,2

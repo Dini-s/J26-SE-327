@@ -1,0 +1,7 @@
+repository,module_id,old_evolution_commit_count,old_evolution_contributor_count,old_evolution_files_changed,old_evolution_insertions,old_evolution_deletions,old_evolution_total_churn,old_evolution_activity_status,new_evolution_commit_count,new_evolution_contributor_count,new_evolution_files_changed,new_evolution_insertions,new_evolution_deletions,new_evolution_total_churn,new_evolution_activity_status,correction_reason
+R12_django,python::django.db.backends.base,28.0,17.0,5.0,232.0,71.0,303.0,active,26,16,5,228,71,299,active,Replaced V2 date-filter-derived values with validated exact Git commit-range values.
+R12_django,python::django.db.backends.mysql,11.0,7.0,6.0,35.0,39.0,74.0,active,10,6,6,23,39,62,active,Replaced V2 date-filter-derived values with validated exact Git commit-range values.
+R12_django,python::django.db.backends.oracle,18.0,10.0,6.0,87.0,82.0,169.0,active,17,9,6,83,82,165,active,Replaced V2 date-filter-derived values with validated exact Git commit-range values.
+R12_django,python::django.db.backends.postgresql,17.0,10.0,6.0,67.0,28.0,95.0,active,15,9,6,58,28,86,active,Replaced V2 date-filter-derived values with validated exact Git commit-range values.
+R12_django,python::django.db.backends.sqlite3,16.0,13.0,7.0,107.0,54.0,161.0,active,15,12,7,85,54,139,active,Replaced V2 date-filter-derived values with validated exact Git commit-range values.
+R12_django,python::django.db.models.functions,7.0,6.0,5.0,133.0,50.0,183.0,active,5,5,4,40,46,86,active,Replaced V2 date-filter-derived values with validated exact Git commit-range values.

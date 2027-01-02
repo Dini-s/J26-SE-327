@@ -1,0 +1,6 @@
+﻿repository,module_id,module_path,language,discovered_file_count,embedded_file_count,empty_file_count,failed_file_count,semantic_available,semantic_embedding_index,semantic_file_coverage,model_name
+R01_spring_petclinic,java::org.springframework.samples.petclinic,org.springframework.samples.petclinic,java,3,3,0,0,True,0,1.0,microsoft/graphcodebert-base
+R01_spring_petclinic,java::org.springframework.samples.petclinic.model,org.springframework.samples.petclinic.model,java,4,4,0,0,True,1,1.0,microsoft/graphcodebert-base
+R01_spring_petclinic,java::org.springframework.samples.petclinic.owner,org.springframework.samples.petclinic.owner,java,12,12,0,0,True,2,1.0,microsoft/graphcodebert-base
+R01_spring_petclinic,java::org.springframework.samples.petclinic.system,org.springframework.samples.petclinic.system,java,5,5,0,0,True,3,1.0,microsoft/graphcodebert-base
+R01_spring_petclinic,java::org.springframework.samples.petclinic.vet,org.springframework.samples.petclinic.vet,java,6,6,0,0,True,4,1.0,microsoft/graphcodebert-base

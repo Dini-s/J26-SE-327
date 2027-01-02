@@ -326,6 +326,20 @@ const SidebarItem = ({
             )}
 
            
+            {showActiveBackground &&
+              level > 0 &&
+              !collapsed && (
+                <span
+                  className="
+                    ml-auto
+                    h-[8px]
+                    w-[8px]
+                    shrink-0
+                    rounded-full
+                    bg-white
+                  "
+                />
+              )}
           </NavLink>
         ) : (
          

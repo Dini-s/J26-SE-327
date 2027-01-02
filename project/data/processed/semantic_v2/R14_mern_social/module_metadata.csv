@@ -1,0 +1,12 @@
+﻿repository,module_id,module_path,language,discovered_file_count,embedded_file_count,empty_file_count,failed_file_count,semantic_available,semantic_embedding_index,semantic_file_coverage,model_name
+R14_mern_social,javascript::(root),(root),javascript,1,1,0,0,True,0,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::client,client,javascript,4,4,0,0,True,1,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::client/auth,client/auth,javascript,4,4,0,0,True,2,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::client/core,client/core,javascript,2,2,0,0,True,3,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::client/post,client/post,javascript,6,6,0,0,True,4,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::client/user,client/user,javascript,10,10,0,0,True,5,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::server,server,javascript,3,3,0,0,True,6,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::server/controllers,server/controllers,javascript,3,3,0,0,True,7,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::server/helpers,server/helpers,javascript,1,1,0,0,True,8,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::server/models,server/models,javascript,2,2,0,0,True,9,1.0,microsoft/graphcodebert-base
+R14_mern_social,javascript::server/routes,server/routes,javascript,3,3,0,0,True,10,1.0,microsoft/graphcodebert-base

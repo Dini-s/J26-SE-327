@@ -1,0 +1,11 @@
+{
+    "repository": "R05_lucene",
+    "structural_modules": 346,
+    "dependency_rows": 1792,
+    "accepted_dependency_edges": 1792,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 16,
+    "modules_in_cycles": 112
+}

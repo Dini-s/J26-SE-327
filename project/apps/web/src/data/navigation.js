@@ -64,13 +64,13 @@ export const navigation = [
 
       {
         label: "Repositories",
-        path: "/repository/repositories",
+        path: "/repository-agent/repository",
         icon: FolderGit2,
       },
 
       {
         label: "Evalution & Metrics",
-        path: "/repository/evalution",
+        path: "/repository-agent/evolution",
         icon: ChartNoAxesCombined,
       },
 
@@ -82,25 +82,25 @@ export const navigation = [
         children: [
           {
             label: "Risk Models",
-            path: "/repository/risk-models",
+            path: "/repository-agent/riskModule",
             icon: ShieldAlert,
           },
 
           {
             label: "Architecture Visualization",
-            path: "/repository/architecture",
+            path: "/repository-agent/architecture",
             icon: Boxes,
           },
 
           {
             label: "Architecture Issues",
-            path: "/repository/issues",
+            path: "/repository-agent/architecture/issues",
             icon: Bug,
           },
 
           {
             label: "Dependencies",
-            path: "/repository/dependencies",
+            path: "/repository-agent/dependencies",
             icon: GitBranch,
           },
         ],

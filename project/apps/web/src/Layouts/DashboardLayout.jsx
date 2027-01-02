@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import TopHeader from "./TopHeader";
 import Sidebar from "./Sidebar";
 import ProjectProvider from "../api/ProjectProvider";
+import RepositoryProvider from "../context/RepositoryProvider";
 import { GlobalActivity } from "../component/traceability/Activity";
 
 const DashboardLayout = () => {
@@ -10,6 +11,7 @@ const DashboardLayout = () => {
 
   return (
     <ProjectProvider>
+    <RepositoryProvider>
     <div className="min-h-screen bg-slate-50">
       <Sidebar
         collapsed={collapsed}
@@ -31,6 +33,7 @@ const DashboardLayout = () => {
       </div>
     </div>
     <GlobalActivity />
+    </RepositoryProvider>
     </ProjectProvider>
   );
 };

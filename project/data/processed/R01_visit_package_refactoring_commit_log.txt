@@ -1,0 +1,241 @@
+500158f | 2026-09-29 | added redirection to the page when the user types a page that is out of bounds
+0d064b0 | 2026-09-24 | adding integer overflow mitigations from user controlled input
+b33136f | 2026-09-24 | adding integer overflow mitigations from user controlled input
+f3c7483 | 2026-09-18 | Validate visit description length
+3c7ab98 | 2026-09-28 | Prevent HTTP 500 when owner city/address exceed column length
+676db04 | 2026-08-11 | Fix persisted pet association and enforce pet name length
+bb37aad | 2026-07-24 | fix: normalize whitespace in owner search
+e0db9b1 | 2026-07-14 | Enforce unique pet names per owner
+1312314 | 2026-06-01 | Remove unused Vets object from VetController
+9a5d50c | 2026-06-11 | Upgrade to Spring Boot 4.1
+a2c2ef9 | 2026-05-27 | Register native resource hints for nested db/{h2,mysql,postgres}/ scripts
+753d35c | 2026-06-01 | Validate future visit dates
+3c06fbf | 2026-04-13 | fix: add @Size validation on Person firstName and lastName
+c7ee170 | 2026-04-20 | Be more careful with allowed fields in binders
+37c7f98 | 2026-03-07 | Update dependencies and improve test method naming conventions
+fd4361b | 2025-12-20 | Use snake case physical naming strategy
+44d5f21 | 2025-11-26 | Remove jspecify annotations
+37d5315 | 2025-11-22 | Upgrade to Spring Boot 4.0.0
+a0aea8e | 2025-09-02 | Add NullAway and JSpecify annotations
+3aa79e3 | 2025-09-01 | Upgrade to Spring Boot 4.0.0-M2
+cf2931f | 2025-09-26 | Remove unused imports
+2e61f19 | 2025-06-04 | Updated Copyright to year 2025
+47dfd4f | 2025-06-04 | Cleanup Java Classes
+142321a | 2025-06-04 | Extracted findPetTypes
+3a93108 | 2025-05-08 | Remove unused findAll method from OwnerRepository and related test setup
+0c88f91 | 2025-04-15 | Adding strings for all other languages
+7f1af26 | 2025-02-26 | Remove unnecessary @Autowired annotation from the PetTypeFormatter
+2aa53f9 | 2025-01-01 | Fix pet update functionality - Fixed issue where editing a pet's type or name wasn't persisting - Updated processUpdateForm to modify existing pet instead of   adding new one - Added proper handling of existing pet update
+73d7360 | 2025-01-19 | Use Java Streams to sort the Specialty objects by their name
+b46b97a | 2025-01-19 | Remove unused Transactional import
+6148ddd | 2024-12-15 | Uses the date property of the Visit entity
+40a4137 | 2024-11-12 | Add new test file -<modify>: remove `@Transactional`. -<add>: create unit-test file related to `PetValidator`. -<refactor>: move pet objects initialization to `@BeforeEach` setup.
+214a8fb | 2024-11-12 | <fix>: rename the DI variable name in constructor.
+a0ba075 | 2024-11-27 | Futher updates for Spring Boot 3.4
+91f55a4 | 2024-11-27 | Versionless webjars (again)
+1cad412 | 2024-11-10 | Refactor code logic <refactor>: remove useless logic cod. <refactor>: detele useless annotation which is provided by Jpa. <refactor>: refactor implement of `findByLastName`, use Jpa to simplify query.
+668629d | 2024-11-08 | refactor `OwnerRepository`: -<replace>: use `JpaRepository` to replace `Repository` in `OwnerRepository` class. -<remove1>: remove `save()` method. JpaRepository provides it by default. -<remove2>: remove `@Query` because in `Owner` class, the `@OneToMany` annotiation achieved `fetch` in query. -<refactor1>: use `Optional<Owner>` to recieve the result from `findById()`, and if is null, throw `IllegalArugmentExpection`. -<refactor2>: achieve the assert to judge return value in tests. -<add>: add name to `@author` tag.
+50866de | 2024-11-07 | Refactor the logic and add unit test -<add>: add `@NotBlank` validation to pet's name. -<refactor>: delete useless code and add unit test to check duplicate Pet name validation logic. -<modify>: add `Id` to pet in unit test. -<refactor>: classify unit test.
+14af47d | 2024-11-06 | Refactor: - <optimize>: delete logic `add owner to model` because of the comment `@ModelAttribute("owner")`. - <fix>: add logical judgment in ordet to avoid `owner` from `form` and `ownerId` from `url` mismatch.
+fdc40a7 | 2024-11-05 | Fix harmless bugs. - <fix>: use `equals` to replace `==` to compare `Integer` variable. - <delete>: remove redundant 'toLowerCase()' method and simplify pet lookup logic. - <update>: rewrite method `getName()` comments.
+ae1bb82 | 2024-10-03 | Minor code changes are the following: -Removed unused variables from few files. -Added null assertions in some tests. -Removed unnecessary throw exceptions.
+f8001e0 | 2024-09-28 | Change chmod like other files
+2daa399 | 2024-09-24 | Removed unused imports Made some variables as final
+809e6f1 | 2024-09-22 | Example of using RAG in Vets retreival, as well as refactoring, bug fixes and enhancements
+290bb43 | 2024-09-10 | Chatbot for Spring Petclinic.
+405cdc6 | 2024-03-20 | Add user friendly error message
+c7bc8b1 | 2024-05-10 | fix typo in confirmation message
+836d111 | 2024-01-31 | Fix formatting
+2fe9613 | 2023-10-24 | Confirmation messages displayed for 'Add, edit, or update' actions
+cdd925d | 2024-01-11 | Small optimization for empty petId
+d11d6e8 | 2023-09-12 | Remove unnecessary model change
+4926e29 | 2023-08-10 | Change validation annotations and whitespace handling
+0a52901 | 2023-07-14 | handling Null pointer Exception on OwnerID
+3a61275 | 2023-07-11 | Adding pet name validation on edit Pet
+3be2895 | 2023-07-07 | Add birthdate validation
+c231682 | 2023-07-07 | Tidy up native tests
+ca2d8db | 2023-06-27 | Update VetController.java
+8a5a14e | 2023-04-22 | Owner class addVisit() method return type void
+6e71aaa | 2023-03-22 | Fix typo in OwnerRepository.java
+b94d306 | 2023-03-26 | Fix typo
+0962ed7 | 2023-03-10 | Updating dependencies and docker containers to current versions
+cc46671 | 2023-01-02 | Resource bundle not included in native image
+f2d9c9b | 2023-02-24 | Remove unnecessary native hint
+b298af3 | 2023-02-21 | Remove unnecessary model attribute
+f53e0d0 | 2022-10-16 | Additional setup to support native image creation.
+1315cf6 | 2022-03-30 | Migrate to Spring Boot 3
+f48227a | 2022-09-24 | Readability improvements & Use stream instread of forEach (#1055)
+c576304 | 2022-08-22 | Removed unnecessary semicolons (#998)
+80d03f3 | 2022-06-13 | 985 remove lastName method param from OwnerController
+2a12048 | 2022-06-15 | Update javadoc: it incorrectly said to return 'true'
+d381fb6 | 2022-04-11 | Use open session in view and populate model attrs
+bdcaa85 | 2022-01-10 | Alternative approach with eager fetch
+e765e3f | 2022-01-10 | Fix lazy loading issue in owner details
+4725753 | 2022-01-06 | Additional tweaks in aggregate model.
+b559077 | 2022-01-06 | Remove manual id management in child entities
+423a337 | 2022-01-05 | Move Visit to owner package (it's aggregate root)
+58fe629 | 2022-01-05 | Also remove VisitRepository
+c953442 | 2022-01-05 | Remove PetRepository and use Owner as aggregate
+4f2f8fa | 2021-11-19 | Remove redundant interface
+8bfe9e6 | 2021-10-19 | Tidy imports
+8ad9c05 | 2021-09-13 | Add pagination for owners and vets lists in HTML
+4e1f874 | 2020-01-03 | Apply spring-format plugin
+1561eb5 | 2019-11-20 | Add proxyBeanMethods = false
+7ef045d | 2019-09-06 | Make Pet.visits @Transient
+be24e0c | 2019-03-21 | Fix Apache license headers
+765680c | 2019-03-21 | Polish "URL Cleanup"
+f4bed3c | 2019-03-20 | URL Cleanup
+0c59090 | 2019-03-20 | Polish
+893a18f | 2018-07-13 | Polish "Clarify cache configuration"
+22ff398 | 2018-07-12 | Clarify cache configuration
+3c9afdc | 2018-07-10 | Polish
+5ff057d | 2018-07-10 | Remove misleading production profile
+4c22d01 | 2018-07-09 | Polish "Use Java 8 LocalDate instead of java.util.Date"
+c0748e3 | 2018-06-27 | Use Java 8 LocalDate instead of java.util.Date
+5270246 | 2018-06-04 | Polish
+eebca43 | 2018-06-04 | Polish "Fix content negotiation for /vets"
+8eb5074 | 2018-05-27 | Fix content negotiation for /vets
+cf35266 | 2018-01-11 | Tidy up compiler warnings
+45da5a4 | 2016-12-05 | Fix date formatting
+4be8ba2 | 2017-08-23 | Replace @RequestMapping by their corresponding shortcut @GetMapping and @PostMapping
+05e891c | 2017-10-29 | Removed redundant javadoc comments
+cdbfafe | 2017-06-09 | set pet to owner to avoid null owner when user gets an error on new pet page
+75912a0 | 2017-02-17 | Polish contribution
+443d35e | 2017-02-16 | Put Ehcache back
+63dadcc | 2017-02-03 | Make all entity fields private
+0a51540 | 2017-02-03 | Fix serializability of Vet
+8026953 | 2017-01-08 | Configure caching properly to avoid error in vets
+6da37c3 | 2016-12-06 | Use default cache configuration
+61be1ba | 2016-12-01 | Fix #207 set pet owner when for has an error
+7dcae7c | 2016-11-30 | Fix Javadoc error
+706c6fc | 2016-11-30 | Replace anonymous class with lambda
+83ff9a5 | 2016-11-10 | Modularize and migrate to aggregate-oriented domain
+095b1a3 | 2016-11-10 | Move util class to test code
+e38a9fe | 2016-11-10 | Convert to jar with thymeleaf
+d69b896 | 2016-10-07 | Fix #171 Jetty 9 support by removing Dandelion
+f78ee5d | 2016-10-06 | Using the @CacheResult JSR-107 JCache annotation
+a9b6565 | 2016-09-19 | Remove dependency with joda time to simplify the project dependencies
+a41b83a | 2016-08-29 | Upgrade to Ehcache 3
+2637f65 | 2016-08-17 | Upgrade to Spring Boot 1.4.0
+6163868 | 2016-06-28 | Revert "Make jar not war"
+be048ae | 2016-06-28 | Make jar not war
+077f4eb | 2016-06-28 | simplify content negotiation setup
+1f42b76 | 2016-06-25 | #164 Set Dandelion active profile to "prod" when Spring production profile is enabled
+4da41db | 2016-06-24 | #164 Disable cache configuration for unit tests
+e9f5f7b | 2016-06-23 | #164 Add main class required by the spring-boot-maven-plugin
+a6e81a5 | 2016-06-17 | #164 Spring Boot version of Petclinic ready to deploy to an external web container (ie Tomcat)
+ca755be | 2016-06-15 | Improvements in VisitRepository.findByPetId implementation.
+ad3d322 | 2016-04-23 | Fising squid:S2970, squid:S1192, squid:S1488, squid:UselessParenthesesCheck
+e00dfb3 | 2015-11-02 | Using jodatime LocalDate instead of DateTime for visits
+92de655 | 2015-10-28 | Fix #111 For pet's birthday we are now using jodatime LocalDate instead of DateTime
+4aa89ae | 2015-10-28 | Fix #110 owner and pet validators failed
+dd552f4 | 2015-10-26 | Fix #108 owner update
+3bcf845 | 2015-10-22 |  #77 move Session scope attributes to the request scope instead
+2270e24 | 2015-10-16 | Removal of redundant comments
+09ed33a | 2015-10-16 | #96 Reformat code with EditorConfig
+566fdac | 2015-10-14 | Merge pull request #99 from trepel/removalofputmethod
+77bd960 | 2015-10-14 | Merge pull request #98 from freemansoft/master
+4bb829c | 2015-10-13 | Fix #101 display the pet type when using the JDBC profile
+f7498c7 | 2015-10-02 | Removed HTTP PUT method - it is not supported in JSP 2.3
+5a6c108 | 2015-09-30 | Added comments when CallMonitoringAspect called
+06be7eb | 2015-08-20 | #92 Use column alias
+91d19d1 | 2015-08-19 | #92 Fix column 'visits.id' not found on MySql
+0fdd150 | 2015-06-29 | Removing deprecated javadoc
+8b62561 | 2015-06-29 | #87 Petclinic should be compatible with Java 7 for the time being
+80ff54a | 2015-06-29 | Fix #89 Web layer: use @Valid whenever possible
+71f2424 | 2015-06-24 | Remove explicit unboxing
+6f6fa64 | 2015-06-24 | Remove unused VisitRepository from constructor
+735fb11 | 2015-06-17 | Remove explicit unboxing
+dc0fb9a | 2015-06-17 | removing unused method #85
+5570366 | 2015-06-17 | Use a simple RowMapper instead of a BeanPropertyRowMapper
+8d20340 | 2015-06-09 | removed unused attribute #64
+fb64465 | 2015-06-09 | Add some javadoc
+818529b | 2015-06-09 | #64 Remove N+1 select by using the OneToManyResultSetExtractor of Spring Data Core JDBC Extensions
+72dc0c8 | 2015-05-20 | Merge pull request #48 from 7footmoustache/patch-1
+c8e3602 | 2015-05-13 | fixed bug: vets.html did not display properly
+80c1d24 | 2015-05-12 | Removed RSS/rome and added JSon
+38a5b28 | 2015-04-14 | Improving/fixing comments
+cc4ae96 | 2015-01-21 | removed deprecated Mapper in Jdbc
+35a179f | 2015-01-20 | latest versions and imports cleanup
+3e45127 | 2015-01-16 | Sonar review: made code more readable
+1c9b401 | 2015-01-16 | cleaned up if statement in controller
+5c9ab6b | 2015-01-16 | test methods:used should/shouldNot
+f0bf692 | 2014-11-28 | Moving "visit" object to request scope
+475f5f5 | 2014-10-18 | migrated to Spring 4.1.1.RELEASE
+74f683a | 2014-10-18 | Fixed typo
+de73bdc | 2014-07-07 | Fixed some typos in comments
+622291a | 2014-04-12 | Merge branch 'master' of https://github.com/SpringSource/spring-petclinic
+67ae72f | 2014-03-23 | Remove public to methods from the ClinicService
+35a94ea | 2014-03-03 | migrating to Spring 4.0.2
+34d8ca4 | 2013-11-06 | chaining validation so we can see multiple error messages when there are multiple validation errors
+4c01d60 | 2013-07-25 | removing Serializable because it creates a lot of warnings
+e50583f | 2013-07-12 | Update BaseEntity.java
+f0b00da | 2013-05-27 | Select Tag to validate pet type
+bca9c48 | 2013-05-25 | unused imports
+2b0d07b | 2013-05-25 | moved from Model to Map so we do not use a Spring-specific class
+840c0a4 | 2013-05-09 | fixing JPA query for Vets
+5bf31db | 2013-05-09 | fixed JPA issue when updating existing owners/pets
+80159fa | 2013-05-07 | fixed bug in JPA implementation: "save" methods were implemented using "merge" instead of "persist"
+993257f | 2013-04-18 | We're now able to use Spring Data there
+f160322 | 2013-03-18 | Added comment because https://jira.springsource.org/browse/DATAJPA-292 has been resolved
+fa1e1a8 | 2013-03-15 | isEnabled -> enabled
+8e59a81 | 2013-03-15 | Integer Instantiation
+c0d183c | 2013-03-15 | removed lots of unused dependencies
+024811d | 2013-03-14 | simplifying access to Integer
+c4dbb1f | 2013-03-11 | added comment
+3fe122d | 2013-03-11 | moved caching to the Service layer
+e0ba8bf | 2013-03-11 | organized imports
+842f9ac | 2013-03-11 | added comments about OSIV
+d28f4e5 | 2013-02-25 | Adding a DISTINCT clause so we only have users once
+14f8822 | 2013-02-19 | file formatting and missing @Override on Java classes
+cec8110 | 2013-02-19 | moved Spring config files and changed AtomView example so it is based on Vets instead of Visits
+54a0186 | 2013-02-14 | added Javadoc and licence info for jdbc implementation
+790ebb5 | 2013-02-14 | improved javadoc for jpa implementation
+a81b333 | 2013-02-14 | added Javadoc comments for Spring Data JPA
+d9cce68 | 2013-02-14 | javadoc cleanup for repository interfaces
+7a5af7a | 2013-02-14 | improved Javadoc comments and added licence info
+254d05a | 2013-02-14 | minor issue in javadoc comment
+0c09ec3 | 2013-02-14 | added @Cacheable support with ehcache
+c5ca72e | 2013-02-13 | made sure @Transactional is not set on the Repository layer
+23314c5 | 2013-02-13 | moved all model classes to a dedicated 'model' package
+0a5ea0b | 2013-02-13 | moved aspect to util package
+e924e87 | 2013-02-13 | moved Validator to the web package
+539f763 | 2013-02-12 | adding licence information to all files in the web layer
+cd88b8c | 2013-02-12 | Javadoc and xml documentation improvements
+a994785 | 2013-02-12 | made sure the ClinicService facade is used by all Controllers
+3e66379 | 2013-02-10 | Polish
+572ef6e | 2013-02-08 | moved pointcut to @Repository instead of @Service
+5699bf8 | 2013-02-08 | cleaned up AOP usage
+0e60b03 | 2013-02-07 | fixed naming issue in vet list
+47ddd6f | 2013-02-07 | Fixed issue with Atom export
+5b8ef8e | 2013-02-07 | replacing one Spring Data Repo with native JPA
+8f531f3 | 2013-02-06 | added custom tag
+07e535a | 2013-02-06 | fixed issue in the 'createVisit' form
+57c9043 | 2013-02-06 | fixed issues in the Pet creation form
+6eae697 | 2013-02-05 | improved pet creation form
+60cfb7f | 2013-02-05 | fixed JDBC bug
+ae9085d | 2013-02-05 | added CrashController to showcase behaviour when exception occurs
+e97c9a4 | 2013-02-01 | removed Autowiring at the field level
+74eb3e7 | 2013-01-31 | removing JdbcTemplate so we use NamedParameterJdbcTemplate solely when possible
+f44e383 | 2013-01-30 | fixed lazy loading issues
+d88b565 | 2013-01-19 | migrated all dates to joda time
+c4b5a98 | 2013-01-18 | navbar, reorganized JSP folders
+97aba3f | 2013-01-18 | added a Spring Data implementation
+c9c8c4e | 2013-01-17 | moved the ClinicRepository into some separate repos
+16b1476 | 2013-01-16 | Simplified exception page handling
+3d22e37 | 2013-01-16 | improvements to Visit controller
+ece1a7a | 2013-01-16 | fixing a RequestMapping issue
+e9b6aff | 2013-01-16 | Merged Pet Controllers into a single one
+0fe4793 | 2013-01-16 | improvements to Owner Controller
+5432a19 | 2013-01-15 | started adding support for Spring Data
+df5c5ca | 2013-01-15 | gave more explicit names to JSPs
+b459ca3 | 2013-01-14 | added aspectj decaration. All JUnit tests are now successful
+608c42f | 2013-01-14 | migrated from SimpleJdbcTemplate to JdbcTemplate
+4e35adb | 2013-01-14 | migrated to hsql 2.2.8 and fixed a couple of JPA issues
+9f8acc0 | 2013-01-14 | migration to JPA annotations
+58d82e4 | 2013-01-10 | handled all exception messages inside Spring config
+aeeeace | 2013-01-09 | renaming controllers so they all have 'Controller' suffix
+87ccf9f | 2013-01-09 | first step of migration to Spring 3.2 (still in process)
+bcda93f | 2009-12-19 | Slf4j update
+a8cc006 | 2009-11-26 | SPR-6447 + extracted datasource definition into a separate file to eliminate redundancy + introduce jdbc: namespace
+521d01d | 2009-11-25 | SPR-6447 SPR-6448 + commit the gross of the files + added maven pom

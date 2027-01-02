@@ -1,0 +1,11 @@
+{
+    "repository": "R03_jabref",
+    "structural_modules": 367,
+    "dependency_rows": 3676,
+    "accepted_dependency_edges": 3676,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 2,
+    "modules_in_cycles": 317
+}

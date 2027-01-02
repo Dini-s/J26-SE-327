@@ -1,0 +1,11 @@
+{
+    "repository": "R12_django",
+    "structural_modules": 203,
+    "dependency_rows": 833,
+    "accepted_dependency_edges": 833,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 4,
+    "modules_in_cycles": 66
+}

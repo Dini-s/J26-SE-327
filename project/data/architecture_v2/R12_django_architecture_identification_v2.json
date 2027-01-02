@@ -1,0 +1,55 @@
+{
+    "architecture_styles": [
+        {
+            "name": "mvc_mtv",
+            "evidence_score": 0.75,
+            "evidence_level": "high",
+            "evidence": [
+                "Django model classes found in 14 source files.",
+                "Django view functions/classes found in 49 source files.",
+                "Django framework with 163 production template files.",
+                "Django URL routing constructs found in 37 source files."
+            ]
+        },
+        {
+            "name": "client_server",
+            "evidence_score": 0.45,
+            "evidence_level": "low",
+            "evidence": [
+                "Python web framework detected."
+            ]
+        },
+        {
+            "name": "event_driven",
+            "evidence_score": 0.45,
+            "evidence_level": "low",
+            "evidence": [
+                "Publish/subscribe or event-handling source constructs found."
+            ]
+        }
+    ],
+    "primary_architecture": "mvc_mtv",
+    "graph_summary": {
+        "structural_module_count": 202,
+        "dependency_edge_count": 805
+    },
+    "manifest_summary": {
+        "frameworks": [
+            "django"
+        ],
+        "dependencies": [
+            "@biomejs/biome",
+            "django",
+            "grunt",
+            "grunt-cli",
+            "grunt-contrib-qunit",
+            "qunit"
+        ],
+        "build_tools": [
+            "grunt",
+            "setuptools"
+        ],
+        "compose_services": []
+    },
+    "detection_note": "Rule-based static architecture identification. Scores are heuristic evidence strengths, not calibrated probabilities. Detected patterns require review against repository design documentation."
+}

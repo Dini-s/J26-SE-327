@@ -24,3 +24,19 @@ data/repos/
 
 # GitHub App signing keys.
 *.pem
+
+# Component 1 baseline models and embedding cache (large, regenerable)
+models/component1/*.joblib
+models/component1/embedding_cache/
+
+# ARCAN large benchmark datasets
+data/processed/arcan/arcan_benchmark_full.csv
+data/processed/arcan/arcan_benchmark_loc20.csv
+data/processed/arcan/arcan_component_smell_dataset.csv
+
+# ARCAN generated databases
+data/processed/arcan/*.sqlite
+
+# ARCAN generated intermediate datasets
+data/processed/arcan/latest_components.csv
+data/processed/arcan/latest_smells.csv

@@ -1,0 +1,184 @@
+{
+  "repository_id": "46825486-886a-4ae4-bcb3-8f6277409935",
+  "analyzed_at": "2026-12-31T09:35:34.054839+00:00",
+  "result": {
+    "repository_id": "46825486-886a-4ae4-bcb3-8f6277409935",
+    "run_id": "636475ef-2b92-4b52-807c-74b421978b30",
+    "started_at": "2026-12-31T09:35:27.193671+00:00",
+    "completed_at": "2026-12-31T09:35:29.806639+00:00",
+    "status": "Analysis Complete",
+    "language": "Unknown",
+    "technology": "Unknown",
+    "summary": {
+      "packages": 0,
+      "dependency_edges": 0,
+      "architecture_packages": 0,
+      "files_with_evolution": 3
+    },
+    "structure": [],
+    "dependencies": [],
+    "architecture": [],
+    "architecture_findings": [],
+    "architecture_findings_summary": {
+      "total_candidates": 0,
+      "confirmed": 0,
+      "candidate": 0,
+      "by_type": {}
+    },
+    "class_structure_analysis": {
+      "status": "completed",
+      "total_files_discovered": 0,
+      "total_files_parsed": 0,
+      "total_declarations": 0,
+      "files": []
+    },
+    "class_dependency_analysis": {
+      "total_declarations": 0,
+      "total_dependency_candidates": 0,
+      "confirmed_dependencies": 0,
+      "unresolved_dependencies": 0,
+      "ambiguous_dependencies": 0,
+      "internal_dependencies": 0,
+      "external_dependencies": 0,
+      "unclassified_dependencies": 0,
+      "dependencies": []
+    },
+    "evolution": [
+      {
+        "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+        "commit_count": "1",
+        "contributor_count": "1",
+        "files_changed": "3",
+        "total_insertions": "46",
+        "total_deletions": "0",
+        "total_churn": "46"
+      }
+    ],
+    "evolution_summary": {
+      "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+      "commit_count": 1,
+      "contributor_count": 1,
+      "files_changed": 3,
+      "total_insertions": 46,
+      "total_deletions": 0,
+      "total_churn": 46
+    },
+    "file_evolution": [
+      {
+        "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+        "file_path": "README.md",
+        "change_records": "1",
+        "commit_count": "1",
+        "total_insertions": "9",
+        "total_deletions": "0",
+        "total_churn": "9"
+      },
+      {
+        "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+        "file_path": "index.html",
+        "change_records": "1",
+        "commit_count": "1",
+        "total_insertions": "20",
+        "total_deletions": "0",
+        "total_churn": "20"
+      },
+      {
+        "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+        "file_path": "styles.css",
+        "change_records": "1",
+        "commit_count": "1",
+        "total_insertions": "17",
+        "total_deletions": "0",
+        "total_churn": "17"
+      }
+    ],
+    "file_evolution_count": 3,
+    "architecture_v2": {
+      "structure": [],
+      "dependencies": [],
+      "dependency_audit": [
+        {
+          "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+          "production_source_files": "0",
+          "modules_identified": "0",
+          "dependency_edges": "0",
+          "import_references": "0",
+          "unresolved_imports": "0",
+          "test_scope_excluded_imports": "0",
+          "resource_file_not_in_source_graph_imports": "0",
+          "generated_config_ignored_imports": "0",
+          "generated_source_excluded_imports": "0",
+          "source_file_not_in_module_graph_imports": "0",
+          "genuine_unresolved_candidate_imports": "0",
+          "unreadable_files": "0",
+          "java_internal_namespace": "",
+          "java_import_statements": "0",
+          "java_internal_resolved_imports": "0",
+          "java_external_imports": "0",
+          "java_unresolved_internal_imports": "0",
+          "python_internal_resolved_imports": "0",
+          "python_external_imports": "0",
+          "python_unresolved_internal_imports": "0",
+          "python_parse_errors": "0",
+          "javascript_internal_resolved_imports": "0",
+          "javascript_external_imports": "0",
+          "javascript_unresolved_internal_imports": "0"
+        }
+      ],
+      "unresolved_imports": [],
+      "metrics": [],
+      "findings": [],
+      "audit": {
+        "repository": "46825486-886a-4ae4-bcb3-8f6277409935",
+        "structural_modules": 0,
+        "dependency_rows": 0,
+        "accepted_dependency_edges": 0,
+        "invalid_dependency_edges": 0,
+        "blank_dependency_rows": 0,
+        "self_dependency_rows": 0,
+        "circular_dependency_groups": 0,
+        "modules_in_cycles": 0
+      },
+      "summary": {
+        "structural_modules": 0,
+        "dependency_edges": 0,
+        "invalid_dependency_edges": 0,
+        "circular_dependency_groups": 0,
+        "modules_in_cycles": 0,
+        "architecture_findings": 0
+      }
+    },
+    "proxy_predictions": [],
+    "proxy_prediction_status": "unavailable",
+    "proxy_prediction_reason": "The structural baseline requires a non-empty legacy package-level architecture CSV with the expected feature columns. The current V2 architecture output is not assumed to be schema-compatible.",
+    "multimodal_proxy_predictions": {
+      "status": "unavailable",
+      "model_type": "exploratory_multimodal_hrim",
+      "reason": "No matching precomputed semantic feature CSV was found. Generate and validate GraphCodeBERT embeddings for this repository before using multimodal HRIM."
+    },
+    "uskg_persistence": {
+      "analysis_run": {
+        "run_id": "636475ef-2b92-4b52-807c-74b421978b30",
+        "status": "stored"
+      },
+      "package_snapshots": {
+        "snapshots": 0,
+        "unmatched_packages": 0
+      },
+      "class_graph": {
+        "declarations": 0,
+        "fields": 0,
+        "methods": 0,
+        "dependencies": 0
+      },
+      "structural_predictions": {
+        "predictions": 0,
+        "unmatched_packages": 0
+      },
+      "multimodal_predictions": {
+        "predictions": 0,
+        "unmatched_packages": 0
+      }
+    }
+  }
+}

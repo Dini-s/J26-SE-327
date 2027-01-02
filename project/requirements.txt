@@ -9,3 +9,13 @@ redis==7.0.1
 pyarrow==21.0.0
 ipykernel==6.31.0
 matplotlib==3.9.4
+
+# Component 2 / shared additions
+pandas
+numpy
+openpyxl
+liac-arff
+joblib==1.6.0
+pypdf==6.20.0
+python-docx==1.2.0
+striprtf==0.0.33

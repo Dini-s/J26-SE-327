@@ -1,0 +1,12 @@
+repository,records,snapshots_available,package_matches,dependency_added_matches,dependency_removed_matches
+R01_spring_petclinic,14,14,14,14,14
+R02_common_lang,31,31,31,31,31
+R03_jabref,436,436,436,436,436
+R04_argouml,189,189,189,189,189
+R05_lucene,606,606,606,606,606
+R06_hadoop,1139,1139,1139,1139,1139
+R07_junit,112,112,112,112,112
+R08_apache_maven,192,192,192,192,192
+R09_kafca,349,349,349,349,349
+R10_teammates,43,43,43,43,43
+R11_key_cloak,1061,1061,1061,1061,1061

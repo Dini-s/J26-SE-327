@@ -1,0 +1,11 @@
+{
+    "repository": "R04_argouml",
+    "structural_modules": 97,
+    "dependency_rows": 697,
+    "accepted_dependency_edges": 697,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 2,
+    "modules_in_cycles": 47
+}

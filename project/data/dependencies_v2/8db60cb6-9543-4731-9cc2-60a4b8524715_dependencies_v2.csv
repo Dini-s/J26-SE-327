@@ -1,0 +1,5 @@
+repository,source_module_id,target_module_id,import_count
+8db60cb6-9543-4731-9cc2-60a4b8524715,java::org.springframework.samples.petclinic,java::org.springframework.samples.petclinic.model,2
+8db60cb6-9543-4731-9cc2-60a4b8524715,java::org.springframework.samples.petclinic,java::org.springframework.samples.petclinic.vet,1
+8db60cb6-9543-4731-9cc2-60a4b8524715,java::org.springframework.samples.petclinic.owner,java::org.springframework.samples.petclinic.model,4
+8db60cb6-9543-4731-9cc2-60a4b8524715,java::org.springframework.samples.petclinic.vet,java::org.springframework.samples.petclinic.model,3

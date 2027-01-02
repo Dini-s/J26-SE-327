@@ -1,0 +1,23 @@
+{
+    "repository": "R01_spring_petclinic",
+    "model_name": "microsoft/graphcodebert-base",
+    "embedding_dimension": 768,
+    "device": "cpu",
+    "production_files": 30,
+    "modules": 5,
+    "files_embedded": 30,
+    "modules_with_embeddings": 5,
+    "empty_files": 0,
+    "failed_files": 0,
+    "language_coverage": {
+        "java": {
+            "modules": 5,
+            "embedded_modules": 5,
+            "files": 30,
+            "embedded_files": 30,
+            "empty_files": 0,
+            "failed_files": 0
+        }
+    },
+    "elapsed_seconds": 24.0
+}

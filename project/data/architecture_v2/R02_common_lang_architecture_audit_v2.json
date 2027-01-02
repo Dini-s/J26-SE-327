@@ -1,0 +1,11 @@
+{
+    "repository": "R02_common_lang",
+    "structural_modules": 18,
+    "dependency_rows": 51,
+    "accepted_dependency_edges": 51,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 1,
+    "modules_in_cycles": 13
+}

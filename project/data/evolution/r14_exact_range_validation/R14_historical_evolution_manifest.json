@@ -1,0 +1,23 @@
+{
+  "repository": "R14_mern_social",
+  "start_commit": "0486d1a1f306da37a206e81e956b7f22065c3749",
+  "end_commit": "4a81f6c87b98fe54a8c92d33a6302f58876ecde1",
+  "git_range": "0486d1a1f306da37a206e81e956b7f22065c3749..4a81f6c87b98fe54a8c92d33a6302f58876ecde1",
+  "total_commits_including_merges": 19,
+  "non_merge_commits": 16,
+  "source_scope": "production_candidate JavaScript/TypeScript files",
+  "module_mapping": "Structural V2 module_identity.py",
+  "generated_utc": "2026-12-26T07:50:12.157712+00:00",
+  "validation": {
+    "files": 16,
+    "insertions": 61,
+    "deletions": 53,
+    "churn": 114,
+    "active_modules": 7,
+    "zero_activity_modules": 4
+  },
+  "structural_module_count": 11,
+  "history_source_record_count": 23,
+  "audit_record_count": 25,
+  "label_status": "No verified architecture-drift labels generated. Evolution activity features only."
+}

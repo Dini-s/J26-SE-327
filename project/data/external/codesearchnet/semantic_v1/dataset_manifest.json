@@ -1,0 +1,46 @@
+{
+    "dataset_name": "HRIM CodeSearchNet Semantic Representation Dataset",
+    "version": "1.0",
+    "created_utc": "2026-12-10T09:09:23.680885+00:00",
+    "source_dataset": "claudios/code_search_net",
+    "source_dataset_note": "Hugging Face mirror; verify original dataset provenance and licensing before redistribution.",
+    "languages": [
+        "java",
+        "python",
+        "javascript"
+    ],
+    "total_samples": 3000,
+    "embedding_dimension": 768,
+    "model": "microsoft/graphcodebert-base",
+    "fine_tuned": false,
+    "representation": "Last hidden state of first token (CLS)",
+    "max_token_length": 512,
+    "truncation": true,
+    "batch_size": 8,
+    "compute_device": "NVIDIA Tesla T4",
+    "labels": null,
+    "intended_use": "Auxiliary semantic representation experiment; not architecture-smell or architecture-drift labelled training data.",
+    "validation": {
+        "java": {
+            "samples": 1000,
+            "dimensions": 768,
+            "finite_values": true,
+            "metadata_rows": 1000,
+            "unique_code_hashes": 1000
+        },
+        "python": {
+            "samples": 1000,
+            "dimensions": 768,
+            "finite_values": true,
+            "metadata_rows": 1000,
+            "unique_code_hashes": 1000
+        },
+        "javascript": {
+            "samples": 1000,
+            "dimensions": 768,
+            "finite_values": true,
+            "metadata_rows": 1000,
+            "unique_code_hashes": 1000
+        }
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "repository": "R09_kafca",
+    "structural_modules": 278,
+    "dependency_rows": 2459,
+    "accepted_dependency_edges": 2459,
+    "invalid_dependency_edges": 0,
+    "blank_dependency_rows": 0,
+    "self_dependency_rows": 0,
+    "circular_dependency_groups": 10,
+    "modules_in_cycles": 163
+}

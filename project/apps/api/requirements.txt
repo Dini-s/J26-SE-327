@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+neo4j>=6.4,<7
+python-dotenv>=1.2,<2
+
+httpx
+networkx==3.7
+scikit-learn==1.10.0
+
+tree-sitter
+tree-sitter-language-pack
+xgboost==1.7.6
