@@ -87,7 +87,9 @@ def test_project_filter_is_passed_to_the_queries():
     client.get_traces(project="itrust")
     assert tx.run.call_args[1] == {"status": None, "project": "itrust"}
     client.list_projects()
-    assert "MATCH (n)" in tx.run.call_args[0][0] and "CREATE" not in tx.run.call_args[0][0]
+    queries = [call[0][0] for call in tx.run.call_args_list[-2:]]
+    assert "MATCH (n)" in queries[0] and ":Repository" in queries[1]
+    assert not any("CREATE" in q or "MERGE" in q for q in queries)
 
 
 def test_human_reviews_are_atomic_versioned_and_preserve_ai_confidence():

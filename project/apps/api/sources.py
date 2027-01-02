@@ -71,7 +71,7 @@ def neo4j_status(ttl: float = 5.0) -> dict[str, Any]:
             counts = {}
             for key, query in {
                 "requirements": "MATCH (n:Requirement) RETURN count(n) AS c",
-                "code_entities": "MATCH (n:CodeEntity) RETURN count(n) AS c",
+                "code_entities": "MATCH (n:CodeEntity|CodeFile) RETURN count(n) AS c",
                 "verified_traces": "MATCH ()-[v:VERIFIED_TRACE]->() RETURN count(v) AS c",
                 "decayed": "MATCH ()-[v:VERIFIED_TRACE {status:'decayed'}]->() RETURN count(v) AS c",
                 "decay_flags": "MATCH (d:DecayFlag) RETURN count(d) AS c",
@@ -110,11 +110,21 @@ def llm_status() -> dict[str, Any]:
 
 def neo4j_projects() -> list[dict[str, Any]]:
     """Projects (repositories) in the graph with node / link counts, for the project selector."""
+    from shared.uskg import c2_bridge
     from shared.uskg.client import _PROJECTS_QUERY
 
     with _neo4j_driver() as driver:
         records, _, _ = driver.execute_query(_PROJECTS_QUERY)
-    return [dict(r) for r in records]
+        repositories, _, _ = driver.execute_query(c2_bridge.C2_REPOSITORIES_QUERY)
+    # C2's Repository nodes are projects too (key: repository id), with their CodeFile count
+    return c2_bridge.merge_projects([dict(r) for r in records], [dict(r) for r in repositories])
+
+
+def _c2_code_files(driver: Any, project: Optional[str]) -> int:
+    """CodeFile nodes that C2 wrote for this repository (read-only; 0 for projects that are not C2 repositories)."""
+    from shared.uskg import c2_bridge
+    rows, _, _ = driver.execute_query(c2_bridge.C2_CODE_FILE_COUNT_QUERY, project=project)
+    return int(rows[0]["n"]) if rows else 0
 
 
 def neo4j_candidate_targets(project: Optional[str]) -> int:
@@ -124,7 +134,8 @@ def neo4j_candidate_targets(project: Optional[str]) -> int:
             """MATCH (c:CodeEntity) WHERE coalesce(c.kind,'code') IN ['code','test','design']
                  AND coalesce(c.project, c.repo, c.dataset) = $project
                RETURN count(c) AS n""", project=project)
-    return int(rows[0]["n"]) if rows else 0
+        c2_files = _c2_code_files(driver, project)
+    return (int(rows[0]["n"]) if rows else 0) + c2_files
 
 
 def neo4j_unlinked(project: Optional[str]) -> dict[str, Any]:
@@ -141,8 +152,9 @@ def neo4j_unlinked(project: Optional[str]) -> dict[str, Any]:
         links, _, _ = driver.execute_query(
             """MATCH (r:Requirement)-[v:VERIFIED_TRACE]->() WHERE coalesce(r.project, r.repo, r.dataset) = $project
                RETURN count(v) AS n""", project=project)
+        c2_files = _c2_code_files(driver, project)
     unlinked = [r["id"] for r in rows if not r["linked"]]
-    return {"awaitingApproval": sum(not r.get("approved", False) for r in rows), "pendingReview": sum(r.get("pending", 0) for r in rows), "requirements": len(rows), "unlinked": len(unlinked), "ids": unlinked[:200], "codeFiles": code[0]["n"], "links": links[0]["n"]}
+    return {"awaitingApproval": sum(not r.get("approved", False) for r in rows), "pendingReview": sum(r.get("pending", 0) for r in rows), "requirements": len(rows), "unlinked": len(unlinked), "ids": unlinked[:200], "codeFiles": code[0]["n"] + c2_files, "links": links[0]["n"]}
 
 
 # ---------------------------------------------------------------- trace links of one project (for the React dashboard)
@@ -161,7 +173,7 @@ def neo4j_links(project: str, max_links: int = 2000) -> dict[str, Any]:
     where = "coalesce(r.project, r.repo, r.dataset) = $project"
     with _neo4j_driver() as driver:
         links, _, _ = driver.execute_query(
-            f"""MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity) WHERE {where}
+            f"""MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile) WHERE {where}
                 RETURN r.id AS requirement, coalesce(r.text, '') AS requirementText, c.id AS code, coalesce(c.kind, 'code') AS codeKind,
                        coalesce(v.status, 'verified') AS status, v.confidence AS confidence, coalesce(v.justification, '') AS reason,
                        v.textHash AS textHash, v.humanReview AS review, v.reviewedHash AS reviewedHash,
@@ -178,8 +190,9 @@ def neo4j_links(project: str, max_links: int = 2000) -> dict[str, Any]:
             """MATCH (r:Requirement) WHERE coalesce(r.project, r.repo, r.dataset) = $project WITH count(r) AS requirements
                OPTIONAL MATCH (c:CodeEntity) WHERE coalesce(c.project, c.repo, c.dataset) = $project
                RETURN requirements, count(c) AS codeEntities""", project=project)
+        c2_files = _c2_code_files(driver, project)
         totals, _, _ = driver.execute_query(
-            """MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity)
+            """MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile)
                WHERE coalesce(r.project, r.repo, r.dataset) = $project
                RETURN count(v) AS total,
                       count(CASE WHEN coalesce(v.status,'verified') = 'verified' THEN 1 END) AS approved,
@@ -196,7 +209,7 @@ def neo4j_links(project: str, max_links: int = 2000) -> dict[str, Any]:
     return {
         "project": project,
         "requirements": counts[0]["requirements"] if counts else 0,
-        "codeEntities": counts[0]["codeEntities"] if counts else 0,
+        "codeEntities": (counts[0]["codeEntities"] if counts else 0) + c2_files,
         "links": presented,
         "totals": {"all": total.get("total", 0), "verified": total.get("approved", 0), "deferred": total.get("deferred", 0),
                    "pending_review": total.get("needsReview", 0), "rejected": total.get("rejected", 0), "decayed": total.get("broken", 0)},
@@ -228,7 +241,7 @@ def neo4j_review_queue(project: str, state: str = "needs_review", page: int = 1,
         where += " AND c.id = $code"
     with _neo4j_driver() as driver:
         rows, _, _ = driver.execute_query(
-            f"""MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity)
+            f"""MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile)
                 WHERE coalesce(r.project, r.repo, r.dataset) = $project AND {where}
                 RETURN r.id AS requirement, coalesce(r.text,'') AS requirementText, c.id AS code,
                        coalesce(c.kind,'code') AS codeKind, coalesce(v.status,'verified') AS uskgStatus,
@@ -238,7 +251,7 @@ def neo4j_review_queue(project: str, state: str = "needs_review", page: int = 1,
                 ORDER BY r.id, c.id SKIP $skip LIMIT $limit""",
             project=project, requirement=requirement, code=code, skip=(page - 1) * page_size, limit=page_size)
         count, _, _ = driver.execute_query(
-            f"""MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity)
+            f"""MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile)
                 WHERE coalesce(r.project, r.repo, r.dataset) = $project AND {where}
                 RETURN count(v) AS total""", project=project, requirement=requirement, code=code)
     items = []
@@ -266,8 +279,10 @@ def strip_license(text: str) -> str:
 def neo4j_code_text(code_id: str, limit: Optional[int] = 6000) -> str:
     """The stored text of one code entity (read-only), for the labelling page."""
     with _neo4j_driver() as driver:
-        rows, _, _ = driver.execute_query("MATCH (c:CodeEntity {id: $id}) RETURN coalesce(c.text, '') AS text LIMIT 1", id=code_id)
-    text = rows[0]["text"] if rows else ""
+        rows, _, _ = driver.execute_query("MATCH (c:CodeEntity|CodeFile {id: $id}) RETURN coalesce(c.text, '') AS text, properties(c) AS props LIMIT 1", id=code_id)
+    from shared.uskg import c2_bridge
+    # C2 stores no text on a CodeFile: read it from C2's clone
+    text = c2_bridge.code_text(code_id, rows[0]["text"], rows[0]["props"]) if rows else ""
     return text if limit is None else strip_license(text)[:limit]
 
 
@@ -355,7 +370,7 @@ def neo4j_uskg_graph(max_traces: int = 400, max_orphans: int = 40, project: Opti
 
     with _neo4j_driver() as driver:
         traces, _, _ = driver.execute_query(
-            """MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity)
+            """MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile)
                WHERE $project IS NULL OR coalesce(r.project, r.repo, r.dataset) = $project
                RETURN r.id AS s, coalesce(r.text,'') AS rtext, c.id AS t, coalesce(c.text,'') AS ctext,
                       coalesce(c.kind,'code') AS ckind,

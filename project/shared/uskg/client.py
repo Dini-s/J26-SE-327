@@ -2,7 +2,9 @@
 
 Graph model (system spec):
     (:Requirement {id, text})                         written by C1 - read only here
-    (:CodeEntity {id, text, kind?})                   written by C2 - read only here
+    (:CodeEntity {id, text, kind?})                   code entities (demo loaders) - read only here
+    (:Repository)-[:CONTAINS]->(:Package)-[:CONTAINS]->(:CodeFile)   written by C2 - read only here
+                                                      (see shared/uskg/c2_bridge.py for how C4 maps it)
     (:Requirement)-[:VERIFIED_TRACE {confidence, justification, status,
                     verifiedAt, lastCheckedAt, ...}]->(:CodeEntity)    written by C4
     (:Requirement)-[:HAS_DECAY]->(:DecayFlag {...})                    written by C4
@@ -26,6 +28,7 @@ from dotenv import load_dotenv
 from neo4j import Driver, GraphDatabase
 
 from shared.schemas.traceability import Artifact, TraceabilityLink
+from shared.uskg import c2_bridge
 
 # The read queries try several property names for an entity's text (text, source, code, ...), because
 # C1/C2's exact names are not confirmed. Neo4j warns about every name that does not exist yet; silence that.
@@ -48,7 +51,8 @@ WHERE coalesce(n.kind, 'code') = $type
   AND ($project IS NULL OR coalesce(n.project, n.repo, n.dataset) = $project)
 RETURN n.id AS id, coalesce(n.kind, 'code') AS type,
        coalesce(n.text, n.source, n.code, n.signature, '') AS text, properties(n) AS props
-"""
+UNION ALL
+""" + c2_bridge.C2_CODE_FILES_QUERY
 
 _PROJECTS_QUERY = """
 MATCH (n) WHERE (n:Requirement OR n:CodeEntity) AND coalesce(n.project, n.repo, n.dataset) IS NOT NULL
@@ -63,7 +67,7 @@ ORDER BY project
 """
 
 _GET_TRACES_QUERY = """
-MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity)
+MATCH (r:Requirement)-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile)
 WHERE ($status IS NULL OR v.status = $status)
   AND ($project IS NULL OR coalesce(r.project, r.repo, r.dataset) = $project)
 RETURN r.id AS source_id, c.id AS target_id, properties(v) AS props
@@ -85,7 +89,7 @@ RETURN r.id AS requirement, v.id AS rvu, coalesce(v.description, v.text, '') AS 
 # MERGE on the (requirement, code entity) pair makes the write idempotent: re-running
 # updates the existing edge, never duplicates it. verifiedAt is only set on creation.
 _WRITE_LINK_QUERY = """
-MATCH (r:Requirement {id: $source_id}), (c:CodeEntity {id: $target_id})
+MATCH (r:Requirement {id: $source_id}), (c:CodeEntity|CodeFile {id: $target_id})
 MERGE (r)-[v:VERIFIED_TRACE]->(c)
 ON CREATE SET v.verifiedAt = datetime()
 WITH r, c, v, CASE WHEN v.reviewedHash = $text_hash AND v.humanReview = 'wrong' THEN 'rejected'
@@ -107,7 +111,7 @@ RETURN count(DISTINCT v) AS written
 # cannot itself be the endpoint of another relationship in Neo4j, so the DecayFlag hangs
 # off the requirement via HAS_DECAY and records which code entity it concerns.
 _MARK_DECAYED_QUERY = """
-MATCH (r:Requirement {id: $source_id})-[v:VERIFIED_TRACE]->(c:CodeEntity {id: $target_id})
+MATCH (r:Requirement {id: $source_id})-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile {id: $target_id})
 WITH r, v, v.confidence AS previous
 SET v.verifiedTextHash = coalesce(v.verifiedTextHash, CASE WHEN v.status = 'verified' THEN v.textHash END),
     v.verifiedConfidence = coalesce(v.verifiedConfidence, CASE WHEN v.status = 'verified' THEN v.confidence END)
@@ -138,14 +142,14 @@ RETURN count(v) AS written
 """
 
 _REVIEW_READ_QUERY = """
-MATCH (r:Requirement {id:$source_id})-[v:VERIFIED_TRACE]->(c:CodeEntity {id:$target_id})
+MATCH (r:Requirement {id:$source_id})-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile {id:$target_id})
 WHERE coalesce(r.project,r.repo,r.dataset) = $project
 SET v.reviewRevision = coalesce(v.reviewRevision, 0) + 1
 RETURN coalesce(r.text,r.description,r.title,'') AS requirement,
        coalesce(c.text,c.source,c.code,c.signature,'') AS code, properties(v) AS props
 """
 _REVIEW_LINK_QUERY = """
-MATCH (r:Requirement {id:$source_id})-[v:VERIFIED_TRACE]->(c:CodeEntity {id:$target_id})
+MATCH (r:Requirement {id:$source_id})-[v:VERIFIED_TRACE]->(c:CodeEntity|CodeFile {id:$target_id})
 SET v.humanReview=$label, v.reviewedHash=$hash, v.reviewedAt=datetime(), v.status=$status,
     v.verifiedTextHash=CASE WHEN $status='verified' THEN $hash ELSE v.verifiedTextHash END,
     v.verifiedConfidence=CASE WHEN $status='verified' THEN v.confidence ELSE v.verifiedConfidence END
@@ -292,8 +296,11 @@ class USKGClient:
         return list(SCHEMA_STATEMENTS)
 
     def list_projects(self) -> list[dict[str, Any]]:
-        """Projects (repositories) in the graph with their node and link counts (read-only)."""
-        return self._read(_PROJECTS_QUERY)
+        """Projects (repositories) in the graph with their node and link counts (read-only).
+
+        C2's Repository nodes are projects too (key: the repository id), with their CodeFile count.
+        """
+        return c2_bridge.merge_projects(self._read(_PROJECTS_QUERY), self._read(c2_bridge.C2_REPOSITORIES_QUERY))
 
     def get_artifacts(self, artifact_type: str, project: Optional[str] = None) -> list[Artifact]:
         """Fetch all artifacts of one type (read-only).
@@ -314,7 +321,8 @@ class USKGClient:
             Artifact(
                 id=str(row["id"]),
                 type=row["type"],
-                text=row["text"] or "",
+                # C2 stores no text on a CodeFile: read it from C2's clone (empty for every other node)
+                text=row["text"] or (c2_bridge.code_text(str(row["id"]), "", row["props"]) if row["type"] != "requirement" else ""),
                 metadata={k: v for k, v in row["props"].items() if k not in _CORE_PROPERTIES},
             )
             for row in rows
@@ -393,8 +401,9 @@ class USKGClient:
             if row is None:
                 raise ValueError("Link no longer exists in this project. Reload the review list.")
             props = row["props"]
+            code = c2_bridge.code_text(target_id, row["code"])
             current_hash = content_hash(Artifact(id=source_id,type="requirement",text=row["requirement"]),
-                                        Artifact(id=target_id,type="code",text=row["code"]))
+                                        Artifact(id=target_id,type="code",text=code))
             if not expected_hash or current_hash != expected_hash or props.get("textHash") != expected_hash or props.get("status") == "decayed":
                 raise ValueError("Code or requirement changed. Reload and inspect the current version before reviewing.")
             status = {"correct":"verified", "wrong":"rejected", "unsure":"pending_review"}.get(label,

@@ -68,6 +68,19 @@ python -m agents.traceability_agent report --project spring-petclinic --out data
 python -m pytest -q                                                                   # tests
 ```
 
+### With Component 2 (Repository Intelligence)
+
+The dashboard holds both components. Both APIs default to port 8000, so C2 runs on 8002 and the dev server sends
+`/api/repositories` and `/api/neo4j` there (`C2_API` overrides it). C2 needs Python 3.10 or newer.
+
+```bash
+uvicorn apps.api.main:app --port 8002
+```
+
+C4 reads what C2 writes, read only: each `Repository` is a project (key: its id) and each `CodeFile` under it
+is a code artifact. C2 stores no source text, so C4 reads the file from C2's clone in `data/user_repositories/<id>`
+(`C2_REPOSITORIES_DIR` overrides it). `VERIFIED_TRACE` edges then point at the `CodeFile`. See `shared/uskg/c2_bridge.py`.
+
 ## What was measured (honest summary)
 
 * Stage-1 recall is the bottleneck (iTrust top-10 about 42%): the LLM cannot recover a link the shortlist misses.
